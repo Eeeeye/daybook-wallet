@@ -1,0 +1,46 @@
+WEBVTT
+
+00:00:00.201 --> 00:00:05.800
+Daybook turns wallet addresses and transaction logs into a readable statement.
+
+00:00:05.800 --> 00:00:08.671
+This example wallet received 1,320 USDC.
+
+00:00:08.671 --> 00:00:10.106
+How much was earned?
+
+00:00:10.509 --> 00:00:16.696
+Aster Studio's signed receipt shows 1,100 for work and 140 in reimbursements.
+
+00:00:16.696 --> 00:00:20.632
+Changing the memo makes the signature check fail.
+
+00:00:21.035 --> 00:00:27.674
+Paste an amount, token and date from a receipt to find matching wallet activity.
+
+00:00:27.674 --> 00:00:30.495
+The excerpt stays in your browser.
+
+00:00:30.897 --> 00:00:34.596
+Investigate the 80 USDC deposit.
+
+00:00:34.596 --> 00:00:40.144
+The signed receipt raises reimbursements to 220.
+
+00:00:40.144 --> 00:00:43.264
+Work income stays at 1,100.
+
+00:00:43.665 --> 00:00:48.817
+This real Ethereum transaction exchanged 0.25 ETH for WBTC.
+
+00:00:48.817 --> 00:00:53.183
+The verified Uniswap pool and gas fee are visible.
+
+00:00:53.183 --> 00:00:56.240
+Incoming payments increase by zero.
+
+00:00:56.642 --> 00:01:03.670
+An ENS name resolves to an address on the selected network at a specific block.
+
+00:01:03.670 --> 00:01:06.962
+Open your own wallet without signing.

@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import { testSite } from "./site.mjs";
+
+const site = await testSite(process.argv[2]),
+  base = site.url;
+const out = process.env.DAYBOOK_SCREENSHOTS;
+if (out) await fs.mkdir(out, { recursive: true });
+const shot = async (page, name) => {
+  if (out)
+    await page.screenshot({
+      path: path.join(out, name + ".png"),
+      fullPage: true,
+    });
+};
+const browser = await chromium.launch(
+  process.env.CHROME_PATH
+    ? { executablePath: process.env.CHROME_PATH, headless: true }
+    : { channel: "chrome", headless: true },
+);
+try {
+  for (const [width, lang, scheme] of [
+    [1440, "en", "light"],
+    [390, "zh", "dark"],
+    [320, "en", "light"],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width, height: width > 800 ? 960 : 844 },
+      colorScheme: scheme,
+      isMobile: width < 800,
+      hasTouch: width < 800,
+      reducedMotion: "reduce",
+    });
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.goto(base + "?lang=" + lang + "&view=example", {
+      waitUntil: "domcontentloaded",
+    });
+    const rows = page.locator(".entry");
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 6);
+    assert.match(await page.locator("#headline").innerText(), /1,320/);
+    assert.match(await page.locator("#break-items").innerText(), /1,100/);
+    await page.locator("#statement-note summary").click();
+    assert.match(await page.locator("#summary-text").innerText(), /80/);
+    await shot(page, "statement-" + width);
+    const fits = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+    );
+    assert.ok(fits, "horizontal overflow on " + width);
+    await page.locator('[data-side="sent"]').click();
+    assert.match(await page.locator("#headline").innerText(), /73\.1/);
+    assert.match(await page.locator("#summary-text").innerText(), /73\.1/);
+    await page.locator("#statement-note summary").click();
+    await page.locator('[data-side="received"]').click();
+    await page.locator("#open-match").click();
+    await page.locator("#use-example").click();
+    await page.locator("#match-form .primary").click();
+    assert.equal(await page.locator("[data-match]").count(), 1);
+    await page.locator("[data-match]").click();
+    assert.match(await page.locator("#note-input").inputValue(), /80 USDC/);
+    assert.equal(
+      await page.locator("#edit-note").evaluate((el) => el.open),
+      true,
+    );
+    if (width < 721) await page.locator("#close-receipt").click();
+    await page.locator("#review-next").click();
+    await page.locator("[data-investigate]").click();
+    await page.locator("#receipt .proof-tag").waitFor();
+    assert.match(await page.locator("#break-items").innerText(), /220/);
+    if (width < 721) await page.locator("#close-receipt").click();
+    await page.locator("#reset-example").click();
+    await rows.first().click();
+    await page.locator("#signature summary").click();
+    await page.locator("#memo-check").fill("A different description");
+    assert.ok(
+      await page
+        .locator("#sig-status")
+        .evaluate((el) => el.classList.contains("error")),
+    );
+    await page.locator("[data-restore]").click();
+    assert.ok(
+      !(await page
+        .locator("#sig-status")
+        .evaluate((el) => el.classList.contains("error"))),
+    );
+    if (width < 721) await page.locator("#close-receipt").click();
+    await page.locator('[data-filter="review"]').click();
+    assert.equal(await rows.count(), 1);
+    await rows.first().click();
+    await page.locator("#edit-note summary").click();
+    await page.locator("#note-category").selectOption("reimbursement");
+    await page.locator("#note-input").fill("Rail ticket");
+    await page.locator("#note-form button").first().click();
+    assert.equal(await rows.count(), 0);
+    assert.match(await page.locator("#break-items").innerText(), /220/);
+    await page.reload();
+    await page.locator(".entry").first().waitFor();
+    assert.match(await page.locator("#break-items").innerText(), /220/);
+    await page.locator("#search").fill("Rail ticket");
+    assert.equal(await rows.count(), 1);
+    await page.locator("#search").fill("nonsensical-search-key");
+    assert.equal(await rows.count(), 0);
+    await page.locator("[data-showall]").click();
+    assert.equal(await rows.count(), 6);
+    await page.locator("#open-import").click();
+    await page.locator('[data-mode="tx"]').click();
+    await page.locator("#lookup").fill("bad-hash");
+    await page.locator("#go").click();
+    await page.locator("#lookup-status.error").waitFor();
+    await page.locator("#cancel-import").click();
+    await page.locator("#example-mainnet").click();
+    assert.equal(await rows.count(), 1);
+    await rows.first().click();
+    assert.match(
+      await page.locator("#receipt").innerText(),
+      /0\.01713487 WBTC/,
+    );
+    assert.match(await page.locator("#headline").textContent(), /^0$/);
+    await page.locator("#chain-proof summary").click();
+    assert.ok(
+      (await page.locator("#receipt a").getAttribute("href")).includes(
+        "etherscan.io/tx/",
+      ),
+    );
+    await shot(page, "real-" + width);
+    if (width < 721) await page.locator("#close-receipt").click();
+    await page.locator("#language").click();
+    assert.equal(
+      await page.locator("html").getAttribute("lang"),
+      lang === "en" ? "zh-CN" : "en",
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS",
+      width,
+      lang,
+      scheme,
+      "receipt, signature, review, persistence, search, validation, mainnet and layout",
+    );
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  await site.close();
+}

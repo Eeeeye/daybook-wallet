@@ -1,0 +1,23 @@
+# Building a readable Uniswap transaction receipt
+
+Daybook answers a question a wallet owner sees after a swap. Some tokens left and other tokens arrived. Which part counts toward money received? In the example below the answer is zero, even though the wallet received WBTC.
+
+[Live receipt](https://eeeeye.github.io/daybook-wallet/?lang=en&view=real) · [Recorded walkthrough](https://eeeeye.github.io/daybook-wallet/watch.html) · [Implementation](src/ledger.mjs)
+
+## What helped
+
+The v3 subgraph guide gives a specific transaction hash. That made it possible to compare our parser against a public execution that another developer or judge can independently revisit. The wallet sent 0.25 ETH, received 0.01713487 WBTC, and paid 0.00930825 ETH in network fees. The swap came from the 0.05% WBTC/WETH pool at `0x4585fe77225b41b697c938b018e2ac67ac5a20c0`. [Official query example](https://developers.uniswap.org/docs/ecosystem/subgraphs/guides/v3-query-examples) · [Full receipt on Etherscan](https://etherscan.io/tx/0x000007e1111cbd97f74cfc6eea2879a5b02020f26960ac06f4af0f9395372b64)
+
+Deterministic pool addresses let a read-only client check a pool against a known factory locally. Our regression test changes the emitting contract while preserving the event data. The journal no longer labels the resulting entry a Uniswap exchange.
+
+## Where implementation took time
+
+The wallet supplied native ETH while the pool dealt in WETH. Following the wallet's ETH movement, the router's wrapping operation and the pool's token transfers was necessary to explain the user's outcome. Reading only the pool event gives the pool's perspective. Reading only incoming wallet transfers counts a conversion as income. The explorer and RPC provide different pieces of this evidence.
+
+Address-history indexes can also lead to large token distributions. Paginating every token transfer delayed importing an ordinary recipient's wallet. We now use the complete RPC receipt log set and request token metadata separately. That removed an observed failure when we opened the example trader's public wallet history.
+
+## What would improve the developer experience
+
+We would use a documented historical example that starts with a transaction hash and a wallet address, then derives the wallet's input, output, native wrapping, authenticated pool and gas. A paired fixture containing the raw logs and expected integer amounts would let wallet developers replay the same result without an indexer. Useful follow-ups would cover a refund and a multi-hop execution.
+
+The team tested historical v2/v3-style AMM receipt tooling and a real v3 swap. This project reads completed transactions. The Trading API and v4 execution were outside this build.

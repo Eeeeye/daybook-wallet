@@ -1,0 +1,1318 @@
+import example from "./example.json";
+import mainnet from "./mainnet.json";
+import {
+  addressInput,
+  describe,
+  lower,
+  networks,
+  quantity,
+  short,
+  validHash,
+} from "./ledger.mjs";
+import { checkAdvice } from "./advice.mjs";
+import { categories, journalRows, noteKey, statement } from "./statement.mjs";
+import { ensIdentity, loadTransaction, recentHashes } from "./network.mjs";
+import { investigate } from "./reader.mjs";
+import { matchReference } from "./match.mjs";
+import { text } from "./words.mjs";
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+function read(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem("daybook.v1." + key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function write(key, value) {
+  try {
+    localStorage.setItem("daybook.v1." + key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+const query = new URLSearchParams(location.search);
+let lang = (query.get("lang") || read("language", "en")) === "zh" ? "zh" : "en";
+const tr = (k) => text(k, lang);
+const sample = {
+  id: "example",
+  example: true,
+  chain: 1,
+  wallet: example.wallet,
+  records: example.records,
+  issuers: {
+    [example.advice.message.transactionHash]: {
+      advice: example.advice,
+      signer: example.studio,
+    },
+  },
+};
+const real = {
+  id: "real",
+  chain: 1,
+  wallet: mainnet.from,
+  records: [mainnet],
+  archived: true,
+};
+const validWorkspace = (w) =>
+  w &&
+  ["wallet", "tx"].includes(w.mode) &&
+  networks[w.chain] &&
+  lower(w.wallet) &&
+  Array.isArray(w.records) &&
+  w.records.length <= 6 &&
+  w.records.every(
+    (r) =>
+      validHash(r.hash) &&
+      r.chain === w.chain &&
+      Array.isArray(r.logs) &&
+      Array.isArray(r.native) &&
+      typeof r.time === "string",
+  );
+let imports = read("imports", []);
+imports = Array.isArray(imports)
+  ? imports.filter(validWorkspace).slice(0, 4)
+  : [];
+let notes = read("notes", {});
+if (!notes || typeof notes !== "object" || Array.isArray(notes)) notes = {};
+let proofs = read("proofs", {});
+if (!proofs || typeof proofs !== "object" || Array.isArray(proofs)) proofs = {};
+let workspace =
+  { real, example: sample }[query.get("view")] ||
+  imports.find((x) => x.id === query.get("view")) ||
+  sample;
+let period = "",
+  filter = "all",
+  search = "",
+  selected = "",
+  selectedAsset = "",
+  side = "received",
+  mode = "wallet",
+  importRun = 0,
+  abort;
+let current = [],
+  visible = [],
+  focused = null,
+  toastTimer;
+const identityCache = new Map(),
+  identityRequests = new Map();
+const marks = {
+  received: "↙",
+  sent: "↗",
+  swap: "⇄",
+  wrap: "⇅",
+  approval: "✓",
+  failed: "×",
+  partial: "?",
+  activity: "·",
+};
+const dateFormat = (date, opts) =>
+  new Intl.DateTimeFormat(lang === "zh" ? "zh-CN" : "en-US", {
+    ...opts,
+    timeZone: "UTC",
+  }).format(new Date(date));
+const qty = (x, full = false) =>
+  quantity(x.amount, x.decimals, full ? x.decimals : Math.min(8, x.decimals));
+function toast(s) {
+  $("notice").textContent = s;
+  $("notice").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("notice").hidden = true), 3300);
+}
+const identityKey = (chain, address) => chain + "/" + lower(address);
+function verifiedName(chain, address) {
+  return identityCache.get(identityKey(chain, address))?.name || "";
+}
+function addressIdentity(chain, address) {
+  const key = identityKey(chain, address);
+  if (identityCache.has(key)) return Promise.resolve(identityCache.get(key));
+  if (!identityRequests.has(key))
+    identityRequests.set(
+      key,
+      ensIdentity(address, chain)
+        .then((info) => {
+          identityCache.set(key, info);
+          return info;
+        })
+        .finally(() => identityRequests.delete(key)),
+    );
+  return identityRequests.get(key);
+}
+function displayName(addr) {
+  if (!addr) return "—";
+  if (workspace.example && example.labels[addr])
+    return addr === example.studio ? tr("studio") : example.labels[addr];
+  return verifiedName(workspace.chain, addr) || short(addr);
+}
+function counter(e) {
+  return e.counterparties.length === 1 ? displayName(e.counterparties[0]) : "";
+}
+function seeded() {
+  const map = {},
+    issuers = { ...workspace.issuers };
+  if (workspace.example)
+    for (const [hash, words] of Object.entries(example.notes))
+      map[hash] = { memo: words[lang], category: "expense" };
+  for (const raw of workspace.records) {
+    const proof = proofs[noteKey(workspace, raw.hash)];
+    if (proof) issuers[raw.hash] = proof;
+  }
+  return { ...workspace, labelsByHash: map, issuers };
+}
+function title(e) {
+  if (e.verified && workspace.example)
+    return e.raw.hash === example.advice.message.transactionHash
+      ? tr("studio")
+      : tr("reimbtitle");
+  if (e.memo) return e.memo;
+  if (e.kind === "swap")
+    return (
+      e.outgoing.map((x) => x.symbol).join(" + ") +
+      " → " +
+      e.incoming.map((x) => x.symbol).join(" + ")
+    );
+  const name =
+    e.counterparties.length === 1 &&
+    !workspace.example &&
+    verifiedName(workspace.chain, e.counterparties[0]);
+  if (name && e.kind === "received")
+    return lang === "zh" ? "来自 " + name : "From " + name;
+  if (name && e.kind === "sent")
+    return lang === "zh" ? "付给 " + name : "To " + name;
+  if (e.kind === "received" && e.needsReview) return tr("unlabeled");
+  return tr(e.kind === "activity" ? "other" : e.kind);
+}
+function subtitle(e) {
+  if (e.verified) return tr("signed");
+  if (e.kind === "swap") return "Uniswap v" + e.pools[0].version;
+  if (e.category === "own") return tr("own");
+  if (e.memo || e.category !== "unknown") return tr("notestag");
+  if (e.needsReview)
+    return tr("review") + (counter(e) ? " · " + counter(e) : "");
+  return tr(
+    e.kind === "approval"
+      ? "spendlimit"
+      : e.kind === "wrap"
+        ? "wrap"
+        : "neutral",
+  );
+}
+function primaryAmount(e) {
+  return e.incoming[0] || e.outgoing[0];
+}
+function amountMarkup(x, full = false) {
+  return x
+    ? esc((x.amount > 0n ? "+" : "−") + qty(x, full) + " " + x.symbol)
+    : "—";
+}
+const status = (id, msg, err = false) => {
+  const el = $(id);
+  el.textContent = msg;
+  el.classList.toggle("error", err);
+};
+function workspaceName(w) {
+  return w.example
+    ? tr("sample")
+    : w.id === "real"
+      ? tr("actual")
+      : w.name || short(w.wallet);
+}
+function periodList() {
+  return [...new Set(workspace.records.map((r) => r.time.slice(0, 7)))]
+    .sort()
+    .reverse();
+}
+function relocate() {
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set("lang", lang);
+    url.searchParams.set("view", workspace.id);
+    history.replaceState(null, "", url);
+  } catch {}
+}
+function activate(w) {
+  if ($("mobile-sheet").open) $("mobile-sheet").close();
+  workspace = w;
+  period = "";
+  filter = "all";
+  search = "";
+  selected = "";
+  selectedAsset = "";
+  side = "received";
+  $("search").value = "";
+  relocate();
+  render();
+}
+async function enrichNames(w) {
+  if (!w.mode || workspace !== w) return;
+  const rows = journalRows(w, {}).filter(
+    (e) =>
+      ["received", "sent"].includes(e.kind) && e.counterparties.length === 1,
+  );
+  const parties = [...new Set(rows.map((e) => e.counterparties[0]))].slice(
+    0,
+    6,
+  );
+  for (let i = 0; i < parties.length && workspace === w; i += 2) {
+    const names = await Promise.allSettled(
+      parties.slice(i, i + 2).map((a) => addressIdentity(w.chain, a)),
+    );
+    if (workspace !== w) return;
+    if (!names.some((r) => r.status === "fulfilled" && r.value.name)) continue;
+    const before = focused?.raw.hash;
+    list();
+    if (before !== focused?.raw.hash) receipt();
+    else if (focused) {
+      const heading = $("receipt").querySelector("h2");
+      if (heading) heading.textContent = title(focused);
+      const field = $("party-value");
+      if (field) field.textContent = counter(focused);
+    }
+  }
+}
+function translators() {
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.title = "Daybook · " + tr("title");
+  for (const el of document.querySelectorAll("[data-t]"))
+    el.textContent = tr(el.dataset.t);
+  $("language").textContent = lang === "en" ? "中文" : "English";
+  $("search").placeholder = tr("search");
+  $("search").setAttribute("aria-label", tr("search"));
+  $("cancel-import").setAttribute("aria-label", tr("cancel"));
+  const wks = [sample, real, ...imports];
+  $("workspace").innerHTML = wks
+    .map(
+      (w) =>
+        '<option value="' +
+        esc(w.id) +
+        '">' +
+        esc(workspaceName(w)) +
+        "</option>",
+    )
+    .join("");
+  $("workspace").value = workspace.id;
+  const months = periodList();
+  if (!period || (!months.includes(period) && period !== "all"))
+    period = months[0] || "all";
+  $("period").innerHTML =
+    months
+      .map(
+        (m) =>
+          '<option value="' +
+          esc(m) +
+          '">' +
+          esc(
+            dateFormat(m + "-15T12:00:00Z", { month: "long", year: "numeric" }),
+          ) +
+          "</option>",
+      )
+      .join("") +
+    (months.length !== 1
+      ? '<option value="all">' + tr("alltime") + "</option>"
+      : "");
+  $("period").value = period;
+  $("scope").textContent = workspace.example
+    ? tr("scopesample")
+    : workspace.id === "real"
+      ? workspace.archived
+        ? tr("scopecapture")
+        : "Ethereum · " + tr("loaded")
+      : networks[workspace.chain].name +
+        " · " +
+        (workspace.name || short(workspace.wallet)) +
+        " · " +
+        tr("onlyloaded") +
+        (workspace.partial ? " " + tr("partialload") : "");
+  for (const b of document.querySelectorAll("[data-filter]")) {
+    b.textContent = tr(
+      b.dataset.filter === "swap" ? "swapfilter" : b.dataset.filter,
+    );
+    b.setAttribute("aria-pressed", String(filter === b.dataset.filter));
+  }
+  $("example-mainnet").hidden = workspace.id === "real";
+  $("reset-example").hidden = !workspace.example;
+  $("close-receipt").setAttribute("aria-label", tr("cancel"));
+  $("close-match").setAttribute("aria-label", tr("cancel"));
+  $("use-example").hidden = !workspace.example;
+  for (const el of document.querySelectorAll("[data-side]")) {
+    el.textContent = tr(el.dataset.side === "sent" ? "sideout" : "sidein");
+    el.setAttribute("aria-pressed", String(el.dataset.side === side));
+  }
+}
+function overview() {
+  const stats = statement(current),
+    out = side === "sent",
+    parts = [...(out ? stats.spending : stats.parts).values()].sort((a, b) =>
+      a.id === networks[workspace.chain].usdc
+        ? -1
+        : b.id === networks[workspace.chain].usdc
+          ? 1
+          : a.symbol.localeCompare(b.symbol),
+    );
+  $("money-title").textContent = tr(out ? "spent" : "incoming");
+  $("purpose-title").textContent = tr(out ? "where" : "breakdown");
+  const picked = parts.find((p) => p.id === selectedAsset) || parts[0];
+  selectedAsset = picked?.id || "";
+  $("asset").hidden = parts.length < 2;
+  $("asset").innerHTML = parts
+    .map(
+      (p) => '<option value="' + esc(p.id) + '">' + esc(p.symbol) + "</option>",
+    )
+    .join("");
+  $("asset").value = selectedAsset;
+  const slices = picked
+    ? (out
+        ? ["expense", "personal", "unknown"]
+        : ["work", "reimbursement", "personal", "unknown"]
+      )
+        .map((key) => [key, picked[key]])
+        .filter(([, v]) => v > 0n)
+    : [];
+  const total = slices.reduce((s, [, v]) => s + v, 0n);
+  $("headline").innerHTML = picked
+    ? esc(quantity(total, picked.decimals)) +
+      "<small>" +
+      esc(picked.symbol) +
+      "</small>"
+    : "0";
+  $("balance-foot").textContent = out
+    ? tr("networktotal") + " · " + quantity(stats.fee, 18, 12) + " ETH"
+    : tr("excludes");
+  $("break-bars").hidden = !picked;
+  $("break-bars").innerHTML = slices
+    .map(
+      ([k, v]) =>
+        '<i class="tone-' +
+        k +
+        '" style="flex:' +
+        Number((v * 10000n) / total) +
+        '"></i>',
+    )
+    .join("");
+  $("break-items").innerHTML = picked
+    ? slices
+        .map(
+          ([k, v]) =>
+            '<div class="break-line"><i class="dot tone-' +
+            k +
+            '"></i><span>' +
+            tr(k) +
+            "</span><strong>" +
+            esc(quantity(v, picked.decimals)) +
+            "</strong></div>",
+        )
+        .join("")
+    : '<p class="muted fine">' +
+      tr(out ? "nosent" : "noincome") +
+      '</p><div class="break-line empty-line"><span>' +
+      tr("converted") +
+      "</span><strong>" +
+      stats.conversions +
+      '</strong></div><div class="break-line empty-line"><span>' +
+      tr("networktotal") +
+      "</span><strong>" +
+      quantity(stats.fee, 18, 12) +
+      " ETH</strong></div>";
+  $("entry-count").textContent =
+    current.length + " " + tr(current.length === 1 ? "entry" : "entries");
+  $("review-next").hidden =
+    out || !current.some((e) => e.needsReview && e.kind === "received");
+  $("review-next").textContent = tr("reviewdeposit") + " ↗";
+  const fragments = [];
+  for (const p of parts) {
+    const keys = out
+      ? ["expense", "personal", "unknown"]
+      : ["work", "reimbursement", "personal", "unknown"];
+    const total = keys.reduce((sum, k) => sum + p[k], 0n);
+    if (!total) continue;
+    const descriptions = {
+      work: "in work income",
+      reimbursement: "in reimbursements",
+      personal: "in personal transfers",
+      unknown: "awaiting classification",
+      expense: "in living costs",
+    };
+    const labels = keys
+      .filter((k) => p[k] > 0n)
+      .map((k) => {
+        const q = quantity(p[k], p.decimals, p.decimals);
+        return lang === "zh" ? tr(k) + " " + q : q + " " + descriptions[k];
+      });
+    const a = quantity(total, p.decimals, p.decimals) + " " + p.symbol;
+    fragments.push(
+      lang === "zh"
+        ? (out ? "转出了 " : "收到了 ") + a + "（" + labels.join("，") + "）。"
+        : (out ? "Sent " : "Received ") + a + " (" + labels.join(", ") + ").",
+    );
+  }
+  if (!fragments.length) fragments.push(tr(out ? "nosent" : "noincome"));
+  if (stats.conversions)
+    fragments.push(
+      lang === "zh"
+        ? stats.conversions + " 笔兑换单独记账。"
+        : stats.conversions +
+            (stats.conversions === 1 ? " exchange was" : " exchanges were") +
+            " recorded separately.",
+    );
+  if (stats.fee > 0n)
+    fragments.push(
+      lang === "zh"
+        ? "另付网络费 " + quantity(stats.fee, 18, 18) + " ETH。"
+        : "Network fees paid totaled " + quantity(stats.fee, 18, 18) + " ETH.",
+    );
+  $("summary-text").textContent = fragments.join(lang === "zh" ? "" : " ");
+  $("copy-status").textContent = "";
+}
+function matches(e) {
+  if (filter === "review" && !e.needsReview) return false;
+  if (filter === "swap" && !["swap", "wrap"].includes(e.kind)) return false;
+  const words = [
+    title(e),
+    subtitle(e),
+    e.raw.hash,
+    ...e.counterparties,
+    ...e.changes.map((x) => x.symbol),
+    e.memo,
+    tr(e.kind),
+  ]
+    .join(" ")
+    .toLocaleLowerCase();
+  return words.includes(search.toLocaleLowerCase());
+}
+function list() {
+  visible = current.filter(matches);
+  if (!visible.some((x) => x.raw.hash === selected))
+    selected = visible[0]?.raw.hash || "";
+  focused = visible.find((x) => x.raw.hash === selected);
+  let day = "",
+    html = "";
+  for (const e of visible) {
+    const date = e.raw.time.slice(0, 10);
+    if (day !== date) {
+      day = date;
+      html +=
+        '<h3 class="date-heading">' +
+        esc(
+          dateFormat(e.raw.time, {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+          }),
+        ) +
+        "</h3>";
+    }
+    const x = primaryAmount(e);
+    const second = e.kind === "swap" ? e.outgoing[0] : null;
+    html +=
+      '<button class="entry" type="button" data-hash="' +
+      esc(e.raw.hash) +
+      '" aria-current="' +
+      (e.raw.hash === selected) +
+      '"><span aria-hidden="true" class="icon ' +
+      e.kind +
+      '">' +
+      marks[e.kind] +
+      '</span><span class="words"><strong>' +
+      esc(title(e)) +
+      "</strong><small>" +
+      esc(subtitle(e)) +
+      '</small></span><span class="number ' +
+      (x?.amount > 0n && e.kind === "received" ? "positive" : "") +
+      '">' +
+      (x
+        ? amountMarkup(x)
+        : tr(
+            e.kind === "approval"
+              ? "allowanceonly"
+              : e.kind === "failed"
+                ? "failed"
+                : "other",
+          )) +
+      (second ? "<small>" + amountMarkup(second) + "</small>" : "") +
+      "</span></button>";
+  }
+  $("rows").innerHTML =
+    html ||
+    '<div class="empty">' +
+      tr(search || filter !== "all" ? "nomatches" : "nothing") +
+      (search || filter !== "all"
+        ? ' <button class="link-btn" data-showall>' +
+          tr("clearfilters") +
+          "</button>"
+        : "") +
+      "</div>";
+}
+function line(label, value) {
+  return "<div><dt>" + esc(label) + "</dt><dd>" + esc(value) + "</dd></div>";
+}
+const link = (href, label) =>
+  '<a href="' +
+  esc(href) +
+  '" target="_blank" rel="noopener noreferrer">' +
+  esc(label) +
+  "</a>";
+function receipt() {
+  const el = $("receipt"),
+    e = focused;
+  if (!e) {
+    el.innerHTML = '<p class="muted">' + tr("select") + "</p>";
+    return;
+  }
+  const r = e.raw,
+    x = primaryAmount(e),
+    verified = e.verified,
+    issued = seeded().issuers?.[r.hash];
+  const reason = verified
+    ? verified.work === 0n
+      ? "stepresult"
+      : "combined"
+    : e.category === "own"
+      ? "skipown"
+      : {
+          swap: "skipconv",
+          wrap: "skipconv",
+          received: e.category !== "unknown" ? "knowncredit" : "included",
+          sent: "outgoing",
+          approval: "skipapprove",
+          failed: "skipfail",
+          partial: "skippart",
+          activity: "skipother",
+        }[e.kind];
+  const fact = workspace.example
+    ? tr("fiction")
+    : workspace.archived
+      ? tr("captured")
+      : tr("loaded");
+  const other = e.counterparties.length === 1 ? e.counterparties[0] : null;
+  const identity = other && identityCache.get(identityKey(r.chain, other));
+  let h =
+    '<div class="section-head"><span class="receipt-kicker">' +
+    tr("details") +
+    '</span><span class="proof-tag">' +
+    esc(workspace.example ? tr("sampletag") : networks[r.chain].name) +
+    "</span></div><h2>" +
+    esc(title(e)) +
+    "</h2>";
+  if (x)
+    h +=
+      '<p class="amount ' +
+      (e.kind === "received" ? "positive" : "") +
+      '">' +
+      amountMarkup(x, true) +
+      "</p>";
+  h +=
+    '<p class="muted fine">' +
+    esc(
+      dateFormat(r.time, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }),
+    ) +
+    ' UTC</p><div class="proof-box"><strong>' +
+    tr("outcome") +
+    "</strong>" +
+    esc(tr(reason)) +
+    "</div>";
+  if (e.kind === "received" && e.needsReview && !verified)
+    h +=
+      '<div class="proof-box"><strong>' +
+      tr("why") +
+      "</strong><p>" +
+      tr("verifyhelp") +
+      "</p>" +
+      (!workspace.example
+        ? '<p class="fine">' + tr("disclosure") + "</p>"
+        : "") +
+      '<button class="action" type="button" data-investigate>' +
+      tr("investigate") +
+      '</button><p id="investigate-status" role="status" class="status"></p></div>';
+  if (verified) {
+    h +=
+      '<div class="receipt-section"><h3>' +
+      tr("signed") +
+      "</h3><dl>" +
+      line(
+        tr("work"),
+        quantity(verified.work, verified.asset.decimals) +
+          " " +
+          verified.asset.symbol,
+      ) +
+      line(
+        tr("reimbursement"),
+        quantity(verified.reimbursement, verified.asset.decimals) +
+          " " +
+          verified.asset.symbol,
+      ) +
+      '</dl><details id="signature"><summary>' +
+      tr("numbers") +
+      '</summary><p class="fine muted">' +
+      tr(workspace.example ? "sampleproof" : "receiptproof") +
+      " · " +
+      esc(issued?.name || issued?.displayName || short(verified.signer)) +
+      '</p><label class="field"><span>' +
+      tr("trymemo") +
+      '</span><input id="memo-check" maxlength="280" value="' +
+      esc(verified.memo) +
+      '"></label><p id="sig-status" class="status">' +
+      tr("signatureok") +
+      '</p><button type="button" class="link-btn" data-restore>' +
+      tr("restore") +
+      "</button></details></div>";
+  }
+  h += '<div class="receipt-section"><h3>' + tr("flow") + "</h3><dl>";
+  for (const delta of e.changes)
+    h += line(
+      tr(delta.amount > 0n ? "inasset" : "outasset"),
+      qty(delta, true) + " " + delta.symbol,
+    );
+  if (!e.changes.length) h += line(tr("type"), tr("nochanges"));
+  h +=
+    line(
+      tr("fee"),
+      r.from !== e.owner
+        ? tr("nofee")
+        : r.fee === null
+          ? tr("unknownfee")
+          : quantity(e.fee, 18, 18) + " ETH",
+    ) + "</dl></div>";
+  if (["received", "sent"].includes(e.kind) && !issued) {
+    const c = e.category || "unknown";
+    h +=
+      '<details id="edit-note" class="receipt-section"><summary>' +
+      tr(e.memo || c !== "unknown" ? "editdone" : "edit") +
+      '</summary><form id="note-form"><label class="field"><span>' +
+      tr("category") +
+      '</span><select id="note-category">' +
+      categories
+        .filter((k) =>
+          e.kind === "received"
+            ? k !== "expense"
+            : !["work", "reimbursement"].includes(k),
+        )
+        .map(
+          (k) =>
+            '<option value="' +
+            k +
+            '" ' +
+            (c === k ? "selected" : "") +
+            ">" +
+            tr(k) +
+            "</option>",
+        )
+        .join("") +
+      '</select></label><label class="field"><span>' +
+      tr("memo") +
+      '</span><input maxlength="160" id="note-input" value="' +
+      esc(e.memo) +
+      '"></label><div class="notes-actions"><button class="action">' +
+      tr("save") +
+      "</button>" +
+      (Object.hasOwn(notes, noteKey(workspace, r.hash))
+        ? '<button type="button" class="link-btn" data-clear>' +
+          tr("clear") +
+          "</button>"
+        : "") +
+      '</div><p class="fine muted">' +
+      tr("local") +
+      "</p></form></details>";
+  }
+  h +=
+    '<details class="receipt-section" id="chain-proof"><summary>' +
+    tr("evidence") +
+    "</summary><dl>" +
+    line(tr("source"), fact) +
+    line(tr("walletview"), short(workspace.wallet));
+  if (other)
+    h +=
+      "<div><dt>" +
+      tr("otherparty") +
+      '</dt><dd id="party-value">' +
+      esc(displayName(other)) +
+      "</dd></div>";
+  if (e.approval) h += line(tr("approvalspender"), short(e.approval.spender));
+  if (!workspace.example) h += line(tr("block"), String(r.block));
+  for (const pool of e.pools)
+    h += line(
+      "Uniswap v" + pool.version + " · " + tr("verifiedpool"),
+      short(pool.pool) +
+        (pool.fee !== null ? " · " + pool.fee / 10000 + "%" : ""),
+    );
+  h += line(tr("rawlogs"), String(r.logs.length)) + "</dl>";
+  if (!workspace.example)
+    h +=
+      '<p class="proofline">' +
+      link(networks[r.chain].explorer + "/tx/" + r.hash, tr("explorer")) +
+      '</p><p class="fine token-line">' +
+      esc(r.hash) +
+      "</p>";
+  if (!workspace.example && other)
+    h +=
+      '<button type="button" class="link-btn" data-check-ens>' +
+      tr("findname") +
+      '</button><p id="ens-status" class="status">' +
+      (identity?.name ? esc(identity.name + " · " + tr("ensgood")) : "") +
+      "</p>";
+  if (!workspace.example)
+    h +=
+      '<button type="button" class="action" data-recheck>' +
+      tr("tryagain") +
+      '</button><p id="recheck-status" class="status"></p>';
+  h +=
+    '</details><button type="button" class="link-btn mobile-close" data-list>↑ ' +
+    tr("goactivity") +
+    "</button>";
+  el.innerHTML = h;
+}
+function render() {
+  translators();
+  current = journalRows(seeded(), notes).filter(
+    (x) => period === "all" || x.raw.time.startsWith(period),
+  );
+  overview();
+  list();
+  receipt();
+}
+const mobile = matchMedia("(max-width:720px)");
+function showReceipt() {
+  if (mobile.matches) {
+    const sheet = $("mobile-sheet");
+    sheet.append($("receipt"));
+    if (!sheet.open) sheet.showModal();
+    sheet.scrollTop = 0;
+  }
+}
+$("mobile-sheet").addEventListener("close", () => {
+  $("receipt-anchor").before($("receipt"));
+});
+$("close-receipt").addEventListener("click", () => $("mobile-sheet").close());
+mobile.addEventListener("change", () => {
+  if (!mobile.matches && $("mobile-sheet").open) $("mobile-sheet").close();
+});
+$("review-next").addEventListener("click", () => {
+  const target = current.find((e) => e.needsReview && e.kind === "received");
+  if (!target) return;
+  filter = "all";
+  search = "";
+  $("search").value = "";
+  selected = target.raw.hash;
+  render();
+  showReceipt();
+  const b = $("receipt").querySelector("[data-investigate]");
+  b?.focus();
+  if (!mobile.matches) b?.scrollIntoView({ block: "nearest" });
+});
+$("reset-example").addEventListener("click", () => {
+  if (!workspace.example) return;
+  for (const raw of workspace.records) {
+    const k = noteKey(workspace, raw.hash);
+    delete notes[k];
+    delete proofs[k];
+  }
+  write("notes", notes);
+  write("proofs", proofs);
+  activate(sample);
+  toast(tr("reset"));
+});
+for (const b of document.querySelectorAll("[data-side]"))
+  b.addEventListener("click", () => {
+    side = b.dataset.side;
+    selectedAsset = "";
+    translators();
+    overview();
+  });
+$("copy-summary").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("summary-text").textContent);
+    $("copy-status").textContent = tr("copied");
+  } catch {
+    $("copy-status").textContent = tr("selectcopy");
+  }
+});
+function clearMatches() {
+  $("match-list").replaceChildren();
+  status("match-status", "");
+}
+$("open-match").addEventListener("click", () => {
+  $("match-form").reset();
+  clearMatches();
+  $("match-dialog").showModal();
+  $("match-input").focus();
+});
+$("close-match").addEventListener("click", () => $("match-dialog").close());
+$("match-input").addEventListener("input", clearMatches);
+$("match-direction").addEventListener("change", clearMatches);
+$("use-example").addEventListener("click", () => {
+  $("match-direction").value = "received";
+  $("match-input").value =
+    lang === "zh"
+      ? "火车票报销 · 80 USDC · 2026-12-03"
+      : "Train fare reimbursement · 80 USDC · 2026-12-03";
+  clearMatches();
+});
+$("match-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  clearMatches();
+  try {
+    const entries = matchReference(
+      $("match-input").value,
+      journalRows(seeded(), notes),
+      $("match-direction").value,
+    );
+    status(
+      "match-status",
+      tr(
+        entries.length === 1
+          ? "matchone"
+          : entries.length
+            ? "matchmany"
+            : "matchnone",
+      ),
+    );
+    for (const e of entries) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.match = e.raw.hash;
+      button.textContent =
+        title(e) + " · " + e.raw.time.slice(0, 10) + " · " + short(e.raw.hash);
+      $("match-list").append(button);
+    }
+  } catch (e) {
+    status(
+      "match-status",
+      tr(e.message === "onereference" ? "onereference" : "singleamount"),
+      true,
+    );
+  }
+});
+$("match-list").addEventListener("click", (ev) => {
+  const target = ev.target.closest("[data-match]");
+  if (!target) return;
+  const excerpt = $("match-input").value.trim().slice(0, 160),
+    entry = workspace.records.find((r) => r.hash === target.dataset.match);
+  if (!entry) return;
+  $("match-dialog").close();
+  period = entry.time.slice(0, 7);
+  selected = entry.hash;
+  filter = "all";
+  search = "";
+  $("search").value = "";
+  render();
+  showReceipt();
+  if ($("edit-note") && !focused.memo) {
+    $("edit-note").open = true;
+    $("note-input").value = excerpt;
+    toast(tr("matchnote"));
+  }
+  if (!mobile.matches) $("receipt").scrollIntoView({ block: "nearest" });
+});
+$("match-dialog").addEventListener("close", () => {
+  $("match-input").value = "";
+  clearMatches();
+});
+
+$("rows").addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-showall]")) {
+    filter = "all";
+    search = "";
+    $("search").value = "";
+    render();
+    return;
+  }
+  const row = ev.target.closest("[data-hash]");
+  if (!row) return;
+  selected = row.dataset.hash;
+  list();
+  receipt();
+  showReceipt();
+});
+$("search").addEventListener("input", (e) => {
+  search = e.target.value.trim();
+  list();
+  receipt();
+});
+for (const b of document.querySelectorAll("[data-filter]"))
+  b.addEventListener("click", () => {
+    filter = b.dataset.filter;
+    render();
+  });
+$("workspace").addEventListener("change", (e) => {
+  const w = [sample, real, ...imports].find((w) => w.id === e.target.value);
+  if (w) {
+    activate(w);
+    enrichNames(w);
+  }
+});
+$("asset").addEventListener("change", (e) => {
+  selectedAsset = e.target.value;
+  overview();
+});
+$("period").addEventListener("change", (e) => {
+  period = e.target.value;
+  render();
+});
+$("language").addEventListener("click", () => {
+  lang = lang === "zh" ? "en" : "zh";
+  write("language", lang);
+  relocate();
+  render();
+  setImportMode(mode);
+});
+$("example-mainnet").addEventListener("click", () => {
+  activate(real);
+  window.scrollTo(0, 0);
+});
+$("receipt").addEventListener("input", (ev) => {
+  if (ev.target.id !== "memo-check" || !focused) return;
+  const issuer = seeded().issuers?.[focused.raw.hash];
+  const ok =
+    issuer &&
+    checkAdvice(focused, issuer.advice, issuer.signer, ev.target.value);
+  status("sig-status", tr(ok ? "signatureok" : "signaturebad"), !ok);
+});
+$("receipt").addEventListener("submit", (ev) => {
+  if (ev.target.id !== "note-form" || !focused) return;
+  ev.preventDefault();
+  const k = noteKey(workspace, focused.raw.hash);
+  notes[k] = {
+    category: $("note-category").value,
+    memo: $("note-input").value.trim().slice(0, 160),
+  };
+  const saved = write("notes", notes);
+  render();
+  if (!focused && $("mobile-sheet").open) $("mobile-sheet").close();
+  toast(
+    saved
+      ? tr("saved")
+      : lang === "zh"
+        ? "已暂存至本次会话。"
+        : "Saved for this session.",
+  );
+});
+$("receipt").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b || !focused) return;
+  if (b.hasAttribute("data-list")) {
+    $("activity-title").setAttribute("tabindex", "-1");
+    $("activity-title").focus();
+    return;
+  }
+  if (b.hasAttribute("data-clear")) {
+    delete notes[noteKey(workspace, focused.raw.hash)];
+    write("notes", notes);
+    render();
+    toast(tr("reset"));
+    return;
+  }
+  if (b.hasAttribute("data-restore")) {
+    $("memo-check").value = focused.verified.memo;
+    status("sig-status", tr("signatureok"));
+    return;
+  }
+  if (b.hasAttribute("data-investigate")) {
+    const active = workspace,
+      entry = focused,
+      k = noteKey(active, entry.raw.hash),
+      output = $("investigate-status");
+    b.disabled = true;
+    try {
+      const result = await investigate(entry, {
+        exampleIssuer: active.example ? example.discoverable : undefined,
+        onStep: (step) => {
+          output.textContent = tr(step + "step");
+        },
+      });
+      if (workspace !== active || focused?.raw.hash !== entry.raw.hash) return;
+      proofs[k] = result;
+      write("proofs", proofs);
+      filter = "all";
+      selected = entry.raw.hash;
+      render();
+      toast(tr("investigated"));
+    } catch (err) {
+      output.textContent = tr(
+        [
+          "noidentity",
+          "noadvice",
+          "unsupportedsigner",
+          "mismatch",
+          "issuer",
+          "nodirectory",
+        ].includes(err.message)
+          ? err.message
+          : "neterror",
+      );
+    } finally {
+      b.disabled = false;
+    }
+    return;
+  }
+  if (b.hasAttribute("data-check-ens")) {
+    const active = workspace,
+      entry = focused,
+      a = entry.counterparties[0];
+    if (!a) return;
+    const output = $("ens-status");
+    b.disabled = true;
+    output.textContent = tr("enschecking");
+    try {
+      const info = await addressIdentity(entry.raw.chain, a);
+      if (workspace !== active || focused?.raw.hash !== entry.raw.hash) return;
+      output.textContent = info.name
+        ? info.name + " · " + tr("ensgood")
+        : tr("ensnone");
+      if (info.name) {
+        list();
+        $("receipt").querySelector("h2").textContent = title(entry);
+        if ($("party-value")) $("party-value").textContent = info.name;
+      }
+    } catch {
+      output.textContent = tr("neterror");
+    } finally {
+      b.disabled = false;
+    }
+    return;
+  }
+  if (b.hasAttribute("data-recheck")) {
+    const active = workspace,
+      hash = focused.raw.hash,
+      output = $("recheck-status");
+    b.disabled = true;
+    output.textContent = tr("loading");
+    try {
+      const tx = await loadTransaction(active.chain, hash);
+      if (workspace !== active || focused?.raw.hash !== hash) return;
+      active.records = active.records.map((r) => (r.hash === hash ? tx : r));
+      active.archived = false;
+      if (imports.includes(active)) write("imports", imports);
+      render();
+      $("chain-proof").open = true;
+      status("recheck-status", tr("fresh"));
+    } catch (e) {
+      output.textContent = errorText(e);
+    } finally {
+      b.disabled = false;
+    }
+  }
+});
+function errorText(e) {
+  return tr(
+    [
+      "hash",
+      "address",
+      "name",
+      "unresolved",
+      "missing",
+      "pending",
+      "busy",
+      "inconsistent",
+      "large",
+      "unrelated",
+      "none",
+    ].includes(e.message)
+      ? e.message
+      : "neterror",
+  );
+}
+let previewRun = 0,
+  namePreview = null;
+function resetPreview() {
+  previewRun++;
+  namePreview = null;
+  $("name-result").hidden = true;
+  $("name-result").textContent = "";
+  $("verify-name").disabled = false;
+  $("verify-name").hidden =
+    mode !== "wallet" ||
+    !$("lookup").value.trim().toLowerCase().endsWith(".eth");
+}
+function setImportMode(value) {
+  mode = value;
+  for (const b of document.querySelectorAll("[data-mode]"))
+    b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  $("lookup-label").textContent = tr(mode === "tx" ? "hashlabel" : "addrlabel");
+  $("lookup").placeholder = mode === "tx" ? "0x…" : "0x… / name.eth";
+  $("viewpoint-field").hidden = mode !== "tx";
+  $("import-hint").textContent = tr(mode === "tx" ? "txhint" : "wallethint");
+  resetPreview();
+}
+function endLookup() {
+  importRun++;
+  abort?.abort();
+  abort = null;
+  $("go").disabled = false;
+}
+function openImport() {
+  endLookup();
+  $("import-form").reset();
+  status("lookup-status", "");
+  setImportMode("wallet");
+  $("import-dialog").showModal();
+  $("lookup").focus();
+}
+$("open-import").addEventListener("click", openImport);
+$("lookup").addEventListener("input", () => {
+  endLookup();
+  resetPreview();
+  status("lookup-status", "");
+});
+$("viewpoint").addEventListener("input", () => {
+  endLookup();
+  status("lookup-status", "");
+});
+$("verify-name").addEventListener("click", async () => {
+  const run = ++previewRun,
+    input = $("lookup").value.trim(),
+    chain = Number($("chain").value);
+  $("verify-name").disabled = true;
+  $("name-result").hidden = false;
+  status("name-result", tr("resolving"));
+  try {
+    const info = await ensIdentity(input, chain);
+    if (run !== previewRun) return;
+    namePreview = { input, info };
+    status(
+      "name-result",
+      info.name +
+        " → " +
+        info.address +
+        " · " +
+        networks[chain].name +
+        " · " +
+        tr("block") +
+        " " +
+        info.block,
+    );
+  } catch (e) {
+    if (run === previewRun) status("name-result", errorText(e), true);
+  } finally {
+    if (run === previewRun) $("verify-name").disabled = false;
+  }
+});
+$("cancel-import").addEventListener("click", () => $("import-dialog").close());
+$("import-dialog").addEventListener("close", endLookup);
+$("chain").addEventListener("change", () => {
+  endLookup();
+  status("lookup-status", "");
+  setImportMode(mode);
+});
+for (const b of document.querySelectorAll("[data-mode]"))
+  b.addEventListener("click", () => {
+    endLookup();
+    status("lookup-status", "");
+    setImportMode(b.dataset.mode);
+    $("lookup").focus();
+  });
+$("import-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  endLookup();
+  const run = importRun;
+  abort = new AbortController();
+  const sig = abort.signal;
+  const chain = Number($("chain").value),
+    input = $("lookup").value.trim(),
+    which = mode;
+  $("go").disabled = true;
+  status("lookup-status", tr("loading"));
+  try {
+    let wallet,
+      name = "",
+      records = [],
+      partial = false,
+      id;
+    if (which === "tx") {
+      if (!validHash(input)) throw Error("hash");
+      const viewpoint = $("viewpoint").value.trim();
+      wallet = viewpoint ? addressInput(viewpoint) : "";
+      if (viewpoint && !wallet) throw Error("address");
+      const tx = await loadTransaction(chain, input, sig);
+      wallet = wallet || tx.from;
+      if (!describe(tx, wallet).relevant) throw Error("unrelated");
+      records = [tx];
+      id = "tx-" + chain + "-" + tx.hash + "-" + wallet;
+    } else {
+      wallet = addressInput(input);
+      if (!wallet) {
+        if (!input.toLowerCase().endsWith(".eth")) throw Error("address");
+        const resolution =
+          namePreview?.input === input && namePreview.info.chain === chain
+            ? namePreview.info
+            : await ensIdentity(input, chain);
+        wallet = resolution.address;
+        name = resolution.name;
+      }
+      if (run !== importRun) return;
+      const result = await recentHashes(chain, wallet, sig);
+      partial = result.partial;
+      if (!result.hashes.length) throw Error("none");
+      for (let i = 0; i < result.hashes.length; i += 2) {
+        const batch = await Promise.allSettled(
+          result.hashes
+            .slice(i, i + 2)
+            .map((h) => loadTransaction(chain, h, sig)),
+        );
+        if (run !== importRun) return;
+        for (const b of batch) {
+          if (b.status === "fulfilled" && describe(b.value, wallet).relevant)
+            records.push(b.value);
+          else partial = true;
+        }
+        status(
+          "lookup-status",
+          tr("loading") +
+            " " +
+            Math.min(i + 2, result.hashes.length) +
+            "/" +
+            result.hashes.length,
+        );
+      }
+      if (!records.length) throw Error("network");
+      id = "wallet-" + chain + "-" + wallet;
+    }
+    if (run !== importRun) return;
+    const w = { id, chain, wallet, name, records, partial, mode: which };
+    imports = [w, ...imports.filter((x) => x.id !== id)].slice(0, 4);
+    write("imports", imports);
+    $("import-dialog").close();
+    activate(w);
+    enrichNames(w);
+    window.scrollTo(0, 0);
+    if (partial) toast(tr("partialload"));
+  } catch (e) {
+    if (run === importRun) status("lookup-status", errorText(e), true);
+  } finally {
+    if (run === importRun) $("go").disabled = false;
+  }
+});
+render();
+// Share only public chain identifiers. Local notes and issuer documents stay in this browser.
+const shared = query.get("view") || "",
+  txView = /^tx-(1|11155111)-(0x[0-9a-f]{64})-(0x[0-9a-f]{40})$/i.exec(shared);
+const walletView = /^wallet-(1|11155111)-(0x[0-9a-f]{40})$/i.exec(shared);
+if (
+  location.protocol !== "file:" &&
+  workspace === sample &&
+  (txView || walletView)
+) {
+  const match = txView || walletView;
+  openImport();
+  $("chain").value = match[1];
+  setImportMode(txView ? "tx" : "wallet");
+  $("lookup").value = match[2];
+  if (txView) $("viewpoint").value = match[3];
+  $("import-form").requestSubmit();
+} else if (workspace.mode) {
+  enrichNames(workspace);
+}

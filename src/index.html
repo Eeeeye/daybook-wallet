@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta
+      name="theme-color"
+      content="#f7f8f5"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#151916"
+      media="(prefers-color-scheme: dark)"
+    />
+    <meta
+      name="description"
+      content="Read wallet activity as a personal statement. Trace payments, verify receipts, and separate swaps from income."
+    />
+    <meta property="og:title" content="Daybook — Wallet journal" />
+    <meta
+      property="og:description"
+      content="Open a wallet statement, follow the evidence, and see which deposits count as income."
+    />
+    <title>Daybook — Wallet journal</title>
+    <link rel="stylesheet" href="./assets/app.css" />
+    <script defer src="./assets/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#activity" data-t="skip">Skip to activity</a>
+    <header class="mast">
+      <nav class="shell bar" aria-label="Daybook">
+        <a class="brand" href="./" aria-label="Daybook"
+          ><i class="book" aria-hidden="true"></i>Daybook</a
+        >
+        <div class="nav-actions">
+          <button id="language" class="quiet" type="button">中文</button
+          ><button id="open-import" class="primary" type="button">
+            <span aria-hidden="true">＋</span>
+            <span data-t="import">Open wallet or transaction</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <main class="shell">
+      <section class="heading">
+        <div>
+          <h1 data-t="title">Wallet journal</h1>
+          <p id="scope" class="muted"></p>
+          <button id="example-mainnet" type="button" class="inline-link">
+            <span data-t="tryreal">Explore a real Uniswap trade</span> ↗
+          </button>
+        </div>
+        <div class="workspace-controls">
+          <label class="select-label"
+            ><span data-t="workspace">Workspace</span
+            ><select id="workspace"></select></label
+          ><label class="select-label"
+            ><span data-t="period">Period (UTC)</span
+            ><select id="period"></select
+          ></label>
+        </div>
+      </section>
+      <section class="overview" aria-label="Statement">
+        <div class="balance">
+          <div class="card-title">
+            <span id="money-title">Money received</span>
+            <div class="side-switch" role="group" aria-label="Cash flow">
+              <button data-side="received" aria-pressed="true" type="button">
+                In</button
+              ><button data-side="sent" aria-pressed="false" type="button">
+                Out
+              </button>
+            </div>
+          </div>
+          <div id="headline" class="big-number">—</div>
+          <p id="balance-foot"></p>
+        </div>
+        <div class="breakdown">
+          <div class="section-head">
+            <h2 id="purpose-title">What it was for</h2>
+            <select id="asset" aria-label="Statement asset" hidden></select>
+          </div>
+          <div id="break-bars" class="break-bars" aria-hidden="true"></div>
+          <div id="break-items"></div>
+          <button
+            id="review-next"
+            type="button"
+            class="inline-link"
+            hidden
+          ></button>
+        </div>
+      </section>
+      <details class="summary-note" id="statement-note">
+        <summary data-t="insummary">Statement in words</summary>
+        <p id="summary-text"></p>
+        <button
+          type="button"
+          class="inline-link"
+          id="copy-summary"
+          data-t="copysummary"
+        >
+          Copy summary</button
+        ><span id="copy-status" role="status" class="fine"></span>
+      </details>
+      <div class="columns">
+        <section
+          id="activity"
+          class="activity"
+          aria-labelledby="activity-title"
+        >
+          <div class="section-head">
+            <h2 id="activity-title" data-t="activity">Activity</h2>
+            <span id="entry-count" class="muted"></span>
+          </div>
+          <button
+            type="button"
+            class="inline-link"
+            id="open-match"
+            data-t="matchreference"
+          >
+            Find a payment from a receipt
+          </button>
+          <div class="filters">
+            <div class="tabs" role="group" aria-label="Filter">
+              <button data-filter="all" aria-pressed="true">All</button
+              ><button data-filter="review" aria-pressed="false">
+                To review</button
+              ><button data-filter="swap" aria-pressed="false">
+                Conversions
+              </button>
+            </div>
+            <label class="search"
+              ><span aria-hidden="true">⌕</span
+              ><input
+                id="search"
+                type="search"
+                aria-label="Search transactions"
+                placeholder="Search"
+            /></label>
+          </div>
+          <div id="rows"></div>
+        </section>
+        <aside
+          id="receipt"
+          class="receipt"
+          aria-live="off"
+          aria-label="Transaction receipt"
+        >
+          <p class="muted" data-t="select">
+            Select an entry to read its receipt.
+          </p>
+        </aside>
+        <template id="receipt-anchor"></template>
+      </div>
+      <footer>
+        <span>Daybook</span><span data-t="footer">Read-only wallet journal</span
+        ><button
+          id="reset-example"
+          class="inline-link"
+          type="button"
+          data-t="resetexample"
+        >
+          Reset example</button
+        ><a href="./watch.html" data-t="watchdemo">Watch the walkthrough</a
+        ><a
+          href="https://github.com/Eeeeye/daybook-wallet"
+          target="_blank"
+          rel="noopener"
+          data-t="sourcecode"
+          >Source code ↗</a
+        >
+      </footer>
+    </main>
+    <dialog id="mobile-sheet" aria-label="Receipt">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <button
+        id="close-receipt"
+        type="button"
+        class="sheet-close close"
+        aria-label="Close"
+      >
+        ×
+      </button>
+    </dialog>
+    <dialog id="import-dialog" aria-labelledby="import-title">
+      <div class="sheet">
+        <div class="section-head">
+          <h2 id="import-title" data-t="open">Open a wallet or transaction</h2>
+          <button
+            type="button"
+            class="close"
+            id="cancel-import"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="tabs import-tabs" role="group" aria-label="Import type">
+          <button
+            data-mode="wallet"
+            type="button"
+            aria-pressed="true"
+            data-t="wallet"
+          >
+            Wallet</button
+          ><button
+            data-mode="tx"
+            type="button"
+            aria-pressed="false"
+            data-t="transaction"
+          >
+            Transaction
+          </button>
+        </div>
+        <form id="import-form">
+          <label class="field"
+            ><span data-t="network">Network</span
+            ><select id="chain">
+              <option value="1">Ethereum</option>
+              <option value="11155111">Sepolia</option>
+            </select></label
+          >
+          <label class="field"
+            ><span id="lookup-label"></span
+            ><input
+              id="lookup"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              required
+          /></label>
+          <button
+            type="button"
+            class="inline-link"
+            id="verify-name"
+            data-t="previewens"
+            hidden
+          >
+            Verify this ENS name
+          </button>
+          <p
+            class="status name-result"
+            id="name-result"
+            role="status"
+            hidden
+          ></p>
+          <label class="field" id="viewpoint-field" hidden
+            ><span data-t="perspective">Your wallet address (optional)</span
+            ><input
+              id="viewpoint"
+              placeholder="0x…"
+              spellcheck="false"
+              autocapitalize="off"
+          /></label>
+          <p class="muted fine" id="import-hint"></p>
+          <p id="lookup-status" class="status" role="status"></p>
+          <button id="go" class="primary" data-t="read">Read activity</button>
+        </form>
+      </div>
+    </dialog>
+    <dialog id="match-dialog" aria-labelledby="match-title">
+      <div class="sheet">
+        <div class="section-head">
+          <h2 id="match-title" data-t="matchreference">
+            Find a payment from a receipt
+          </h2>
+          <button
+            type="button"
+            class="close"
+            id="close-match"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <form id="match-form">
+          <label class="field"
+            ><span data-t="direction">Money movement</span
+            ><select id="match-direction">
+              <option value="received" data-t="received">
+                Payment received
+              </option>
+              <option value="sent" data-t="sent">Payment sent</option>
+            </select></label
+          >
+          <label class="field"
+            ><span data-t="receiptexcerpt"
+              >Payment message or receipt excerpt</span
+            ><textarea
+              id="match-input"
+              rows="3"
+              maxlength="1200"
+              required
+              placeholder="80 USDC · 2026-12-03"
+            ></textarea>
+          </label>
+          <p class="fine muted" data-t="matchhelp">
+            Include an amount and token. A UTC date or transaction hash narrows
+            the match. The excerpt stays in this browser.
+          </p>
+          <button
+            type="button"
+            class="inline-link"
+            id="use-example"
+            data-t="tryreference"
+          >
+            Use the example train receipt</button
+          ><button class="primary" data-t="findmatch">
+            Find matching activity
+          </button>
+        </form>
+        <p id="match-status" class="status" role="status"></p>
+        <div id="match-list"></div>
+      </div>
+    </dialog>
+    <div id="notice" class="toast" role="status" hidden></div>
+    <noscript
+      ><p>
+        Daybook needs JavaScript to calculate this statement. 启用 JavaScript
+        即可查看钱包账单。
+      </p></noscript
+    >
+  </body>
+</html>
