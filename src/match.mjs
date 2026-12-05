@@ -15,7 +15,7 @@ const units = new RegExp(
     ")(?!\\w|[.,][0-9])",
   "gi",
 );
-export function matchReference(input, rows, direction) {
+export function readReference(input) {
   const text = String(input).trim().slice(0, 1200);
   const amounts = new Map();
   for (const match of text.matchAll(units)) {
@@ -37,16 +37,20 @@ export function matchReference(input, rows, direction) {
       ),
     ];
   if (dates.length > 1 || hashes.length > 1) throw Error("onereference");
-  const { symbol, n } = [...amounts.values()][0],
-    day = dates[0],
-    hash = hashes[0];
+  return { ...[...amounts.values()][0], day: dates[0], hash: hashes[0] };
+}
+export function withinReference(e, { hash, day }) {
+  return (
+    (!hash || e.raw.hash === hash) && (!day || e.raw.time.slice(0, 10) === day)
+  );
+}
+export function matchReference(input, rows, direction) {
+  return paymentsMatching(readReference(input), rows, direction);
+}
+export function paymentsMatching(reference, rows, direction) {
+  const { symbol, n } = reference;
   return rows
-    .filter(
-      (e) =>
-        e.kind === direction &&
-        (!hash || e.raw.hash === hash) &&
-        (!day || e.raw.time.slice(0, 10) === day),
-    )
+    .filter((e) => e.kind === direction && withinReference(e, reference))
     .filter((e) =>
       (direction === "received" ? e.incoming : e.outgoing).some(
         (x) =>

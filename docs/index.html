@@ -26,8 +26,8 @@
       content="Open a wallet statement, follow the evidence, and see which deposits count as income."
     />
     <title>Daybook — Wallet journal</title>
-    <link rel="stylesheet" href="./assets/app-e363d4cb670c.css" />
-    <script defer src="./assets/app-3f44dd3fc671.js"></script>
+    <link rel="stylesheet" href="./assets/app-9f666616cf0b.css" />
+    <script defer src="./assets/app-8100e14ec0cb.js"></script>
   </head>
   <body>
     <a class="skip" href="#activity" data-t="skip">Skip to activity</a>
@@ -95,7 +95,7 @@
         </div>
       </section>
       <details class="summary-note" id="statement-note">
-        <summary data-t="insummary">Statement in words</summary>
+        <summary data-t="insummary">Statement summary &amp; questions</summary>
         <p id="summary-text"></p>
         <button
           type="button"
@@ -105,6 +105,33 @@
         >
           Copy summary</button
         ><span id="copy-status" role="status" class="fine"></span>
+        <form id="question-form">
+          <label class="field" for="question"
+            ><span data-t="askstatement">Ask about these entries</span
+            ><input
+              id="question"
+              maxlength="240"
+              required
+              autocomplete="off" /></label
+          ><button type="submit" class="action" data-t="ask">Ask</button>
+        </form>
+        <button id="sample-question" type="button" class="inline-link"></button>
+        <div id="journal-answer" hidden>
+          <p id="answer-text" role="status"></p>
+          <div id="answer-sources"></div>
+          <div id="answer-investigation" hidden>
+            <p class="fine" id="ask-disclosure"></p>
+            <button
+              id="ask-investigate"
+              type="button"
+              class="action"
+              data-t="investigate"
+            >
+              Find payment details
+            </button>
+            <p id="ask-progress" role="status" class="status"></p>
+          </div>
+        </div>
       </details>
       <div class="columns">
         <section

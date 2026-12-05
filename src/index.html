@@ -95,7 +95,7 @@
         </div>
       </section>
       <details class="summary-note" id="statement-note">
-        <summary data-t="insummary">Statement in words</summary>
+        <summary data-t="insummary">Statement summary &amp; questions</summary>
         <p id="summary-text"></p>
         <button
           type="button"
@@ -105,6 +105,33 @@
         >
           Copy summary</button
         ><span id="copy-status" role="status" class="fine"></span>
+        <form id="question-form">
+          <label class="field" for="question"
+            ><span data-t="askstatement">Ask about these entries</span
+            ><input
+              id="question"
+              maxlength="240"
+              required
+              autocomplete="off" /></label
+          ><button type="submit" class="action" data-t="ask">Ask</button>
+        </form>
+        <button id="sample-question" type="button" class="inline-link"></button>
+        <div id="journal-answer" hidden>
+          <p id="answer-text" role="status"></p>
+          <div id="answer-sources"></div>
+          <div id="answer-investigation" hidden>
+            <p class="fine" id="ask-disclosure"></p>
+            <button
+              id="ask-investigate"
+              type="button"
+              class="action"
+              data-t="investigate"
+            >
+              Find payment details
+            </button>
+            <p id="ask-progress" role="status" class="status"></p>
+          </div>
+        </div>
       </details>
       <div class="columns">
         <section

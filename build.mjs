@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { build } from "esbuild";
 const root = path.dirname(fileURLToPath(import.meta.url));
 const output = path.join(root, "docs"),
@@ -27,7 +28,22 @@ await Promise.all([
   fs.writeFile(path.join(assets, jsName), jsBytes),
   fs.writeFile(path.join(assets, cssName), css),
 ]);
-// Only prune earlier generated bundles after the new entry and assets are ready.
+// A cached HTML page may still refer to an earlier published bundle during a Pages rollout.
+let published = new Set();
+try {
+  published = new Set(
+    execFileSync("git", ["ls-files", "--", "docs/assets"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .trim()
+      .split("\n")
+      .map((file) => path.basename(file)),
+  );
+} catch {
+  published = new Set(await fs.readdir(assets));
+}
 const html = (await fs.readFile(path.join(root, "src/index.html"), "utf8"))
   .replace("./assets/app.js", "./assets/" + jsName)
   .replace("./assets/app.css", "./assets/" + cssName);
@@ -38,7 +54,12 @@ const watch = (
 ).replace("./assets/app.css", "./assets/" + cssName);
 await fs.writeFile(path.join(output, "watch.html"), watch);
 for (const f of await fs.readdir(assets))
-  if (/^app-[a-f0-9]{12}\.(js|css)$/.test(f) && f !== jsName && f !== cssName)
+  if (
+    /^app-[a-f0-9]{12}\.(js|css)$/.test(f) &&
+    f !== jsName &&
+    f !== cssName &&
+    !published.has(f)
+  )
     await fs.unlink(path.join(assets, f));
 console.log(
   "Built Daybook",

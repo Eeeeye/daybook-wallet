@@ -14,6 +14,7 @@ import { categories, journalRows, noteKey, statement } from "./statement.mjs";
 import { ensIdentity, loadTransaction, recentHashes } from "./network.mjs";
 import { investigate } from "./reader.mjs";
 import { matchReference } from "./match.mjs";
+import { answerQuestion } from "./questions.mjs";
 import { text } from "./words.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -87,9 +88,11 @@ if (!notes || typeof notes !== "object" || Array.isArray(notes)) notes = {};
 let proofs = read("proofs", {});
 if (!proofs || typeof proofs !== "object" || Array.isArray(proofs)) proofs = {};
 let workspace =
-  { real, example: sample }[query.get("view")] ||
-  imports.find((x) => x.id === query.get("view")) ||
-  sample;
+  query.get("view") === "real"
+    ? real
+    : imports.find((x) => x.id === query.get("view")) || sample;
+let asked = "",
+  dealingWith = "";
 let period = "",
   filter = "all",
   search = "",
@@ -236,6 +239,7 @@ function relocate() {
     const url = new URL(location.href);
     url.searchParams.set("lang", lang);
     url.searchParams.set("view", workspace.id);
+    if (!workspace.example) url.searchParams.delete("ask");
     history.replaceState(null, "", url);
   } catch {}
 }
@@ -249,6 +253,11 @@ function activate(w) {
   selectedAsset = "";
   side = "received";
   $("search").value = "";
+  asked = "";
+  dealingWith = "";
+  $("question").value = "";
+  $("ask-progress").textContent = "";
+  $("ask-investigate").disabled = false;
   relocate();
   render();
 }
@@ -343,6 +352,13 @@ function translators() {
   $("close-receipt").setAttribute("aria-label", tr("cancel"));
   $("close-match").setAttribute("aria-label", tr("cancel"));
   $("use-example").hidden = !workspace.example;
+  $("sample-question").textContent = tr(
+    workspace.example
+      ? "askdeposit"
+      : workspace.id === "real"
+        ? "askexchanges"
+        : "askearn",
+  );
   for (const el of document.querySelectorAll("[data-side]")) {
     el.textContent = tr(el.dataset.side === "sent" ? "sideout" : "sidein");
     el.setAttribute("aria-pressed", String(el.dataset.side === side));
@@ -784,7 +800,103 @@ function render() {
   overview();
   list();
   receipt();
+  showAnswer();
 }
+function showAnswer() {
+  const parent = $("journal-answer");
+  parent.hidden = !asked;
+  if (!asked) return;
+  const reply = answerQuestion(asked, current, lang);
+  $("answer-text").textContent = reply.text;
+  const sources = $("answer-sources");
+  sources.replaceChildren();
+  for (const hash of reply.hashes) {
+    const entry = current.find((e) => e.raw.hash === hash);
+    if (!entry) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "inline-link";
+    button.dataset.source = hash;
+    button.textContent =
+      title(entry) + " · " + entry.raw.time.slice(0, 10) + " ↗";
+    sources.append(button);
+  }
+  $("answer-investigation").hidden = !reply.pending;
+  $("ask-investigate").dataset.hash = reply.pending;
+  $("ask-disclosure").hidden = workspace.example;
+  $("ask-disclosure").textContent = workspace.example ? "" : tr("disclosure");
+}
+function submitQuestion(value) {
+  const question = value.trim().slice(0, 240);
+  if (!question) return;
+  asked = question;
+  $("question").value = question;
+  $("ask-progress").textContent = "";
+  showAnswer();
+}
+$("question-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  submitQuestion($("question").value);
+});
+$("sample-question").addEventListener("click", () =>
+  submitQuestion($("sample-question").textContent),
+);
+$("answer-sources").addEventListener("click", (ev) => {
+  const target = ev.target.closest("[data-source]");
+  if (!target) return;
+  selected = target.dataset.source;
+  filter = "all";
+  search = "";
+  $("search").value = "";
+  render();
+  showReceipt();
+  if (!mobile.matches) $("receipt").scrollIntoView({ block: "nearest" });
+});
+async function findReceipt(entry, button, output, fromQuestion = false) {
+  const active = workspace,
+    key = noteKey(active, entry.raw.hash);
+  if (dealingWith === key) return;
+  dealingWith = key;
+  button.disabled = true;
+  try {
+    const result = await investigate(entry, {
+      exampleIssuer: active.example ? example.discoverable : undefined,
+      onStep: (step) => {
+        if (workspace === active) output.textContent = tr(step + "step");
+      },
+    });
+    if (workspace !== active) return;
+    proofs[key] = result;
+    write("proofs", proofs);
+    if (!fromQuestion && focused?.raw.hash === entry.raw.hash) {
+      filter = "all";
+      selected = entry.raw.hash;
+    }
+    render();
+    toast(tr("investigated"));
+  } catch (err) {
+    if (workspace === active)
+      output.textContent = tr(
+        [
+          "noidentity",
+          "noadvice",
+          "mismatch",
+          "issuer",
+          "nodirectory",
+        ].includes(err.message)
+          ? err.message
+          : "neterror",
+      );
+  } finally {
+    if (dealingWith === key) dealingWith = "";
+    button.disabled = false;
+  }
+}
+$("ask-investigate").addEventListener("click", () => {
+  const button = $("ask-investigate"),
+    entry = current.find((e) => e.raw.hash === button.dataset.hash);
+  if (entry) findReceipt(entry, button, $("ask-progress"), true);
+});
 const mobile = matchMedia("(max-width:720px)");
 function showReceipt() {
   if (mobile.matches) {
@@ -1022,41 +1134,7 @@ $("receipt").addEventListener("click", async (ev) => {
     return;
   }
   if (b.hasAttribute("data-investigate")) {
-    const active = workspace,
-      entry = focused,
-      k = noteKey(active, entry.raw.hash),
-      output = $("investigate-status");
-    b.disabled = true;
-    try {
-      const result = await investigate(entry, {
-        exampleIssuer: active.example ? example.discoverable : undefined,
-        onStep: (step) => {
-          output.textContent = tr(step + "step");
-        },
-      });
-      if (workspace !== active || focused?.raw.hash !== entry.raw.hash) return;
-      proofs[k] = result;
-      write("proofs", proofs);
-      filter = "all";
-      selected = entry.raw.hash;
-      render();
-      toast(tr("investigated"));
-    } catch (err) {
-      output.textContent = tr(
-        [
-          "noidentity",
-          "noadvice",
-          "unsupportedsigner",
-          "mismatch",
-          "issuer",
-          "nodirectory",
-        ].includes(err.message)
-          ? err.message
-          : "neterror",
-      );
-    } finally {
-      b.disabled = false;
-    }
+    await findReceipt(focused, b, $("investigate-status"));
     return;
   }
   if (b.hasAttribute("data-check-ens")) {
@@ -1315,4 +1393,7 @@ if (
   $("import-form").requestSubmit();
 } else if (workspace.mode) {
   enrichNames(workspace);
+} else if (workspace.example && query.get("ask") === "deposit") {
+  $("statement-note").open = true;
+  submitQuestion(tr("askdeposit"));
 }

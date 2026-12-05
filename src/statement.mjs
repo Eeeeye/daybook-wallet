@@ -15,14 +15,14 @@ export function review(entry, annotation, issuer) {
     ? checkAdvice(entry, issuer.advice, issuer.signer)
     : null;
   const category =
-    eligible && categories.includes(annotation?.category)
+    eligible && !verified && categories.includes(annotation?.category)
       ? annotation.category
       : "unknown";
   const memo =
     typeof annotation?.memo === "string"
       ? annotation.memo.trim().slice(0, 160)
       : "";
-  const classified = !!verified || !!memo || category !== "unknown";
+  const classified = !!verified || category !== "unknown";
   return {
     ...entry,
     verified,

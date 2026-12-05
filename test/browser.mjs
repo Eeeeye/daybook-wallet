@@ -45,6 +45,18 @@ try {
     assert.match(await page.locator("#break-items").innerText(), /1,100/);
     await page.locator("#statement-note summary").click();
     assert.match(await page.locator("#summary-text").innerText(), /80/);
+    await page.locator("#sample-question").click();
+    assert.equal(await page.locator("#answer-sources button").count(), 1);
+    assert.match(
+      await page.locator("#answer-text").innerText(),
+      lang === "zh" ? /仍需凭据/ : /needs evidence/,
+    );
+    await page.locator("#ask-investigate").click();
+    assert.match(
+      await page.locator("#answer-text").innerText(),
+      lang === "zh" ? /80 USDC 是报销/ : /80 USDC to reimbursements/,
+    );
+    await page.locator("#reset-example").click();
     await shot(page, "statement-" + width);
     const fits = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth + 1,
