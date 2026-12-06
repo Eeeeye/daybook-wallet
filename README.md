@@ -4,6 +4,8 @@ Daybook turns public wallet activity into a personal statement. Open a transacti
 
 [Check a real wallet statement](https://eeeeye.github.io/daybook-wallet/?lang=en&view=deposits&review=1) · [中文实账试玩](https://eeeeye.github.io/daybook-wallet/?lang=zh&view=deposits&review=1) · [Open the example wallet](https://eeeeye.github.io/daybook-wallet/?lang=en) · [First build timeline](#first-build-timeline)
 
+[![Daybook compares two real deposits 24 seconds apart. One added 11.147528 USDC, and the other came from a different token contract.](docs/media/daybook-cover.png)](https://eeeeye.github.io/daybook-wallet/?lang=en&view=deposits&review=1)
+
 On June 22 a public Ethereum wallet received two transfers 24 seconds apart. Both showed 11.147528 and both senders shortened to `0x5009…b01e`. Daybook shows the two full addresses, checks the issuing contracts and attributes exactly 11.147528 USDC to the wallet. Open the comparison to inspect the receipts or verify both against a live node. [Compare the deposits](https://eeeeye.github.io/daybook-wallet/?lang=en&view=deposits&compare=1) · [查看中文实账](https://eeeeye.github.io/daybook-wallet/?lang=zh&view=deposits&compare=1)
 
 ## Take it for a spin
@@ -80,6 +82,8 @@ Wenye selected the everyday-wallet use case, set the requirement to build a fres
 OpenAI Codex implemented the browser interface (`src/app.mjs`, `src/app.css`, `src/inspector.mjs`), accounting and reconciliation (`src/ledger.mjs`, `src/statement.mjs`, `src/reader.mjs`, `src/questions.mjs`, `src/period-review.mjs`), ENS and public-data readers (`src/ens.mjs`, `src/network.mjs`, `src/history.mjs`, `src/wallet.mjs`), and their tests in `test/`. It also prepared the public transaction fixtures and the timed narration script and recorder (`src/narration.json`, `src/voice.mjs`). The running reconciliation assistant uses deterministic checks and a local question classifier.
 
 The short public product preview has a synthesized voice. The separate 2:43 screen recording and bilingual script are available for recording original human narration. The recorder saves the finished video to the speaker's computer. [Narration studio](https://eeeeye.github.io/daybook-wallet/narrate.html)
+
+Codex prepared the showcase cover using a screenshot of the real deposit comparison and adapted the interface’s book mark into the project icon.
 
 ### First build timeline
 
