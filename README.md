@@ -2,7 +2,7 @@
 
 Daybook turns public wallet activity into a personal statement. Open a transaction and see who paid, which assets moved, how much gas your wallet paid, and what evidence supports a payment's purpose. Open a wallet to see its recent activity grouped by month, with separate totals for each currency.
 
-[Try Daybook in English](https://eeeeye.github.io/daybook-wallet/?lang=en) · [中文试玩](https://eeeeye.github.io/daybook-wallet/?lang=zh) · [Watch the walkthrough](https://eeeeye.github.io/daybook-wallet/watch.html)
+[Try Daybook in English](https://eeeeye.github.io/daybook-wallet/?lang=en) · [中文试玩](https://eeeeye.github.io/daybook-wallet/?lang=zh) · [Watch the walkthrough](https://eeeeye.github.io/daybook-wallet/watch.html) · [First build timeline](#first-build-timeline)
 
 On June 22 a public Ethereum wallet received two transfers 24 seconds apart. Both showed 11.147528 and both senders shortened to `0x5009…b01e`. Daybook shows the two full addresses, checks the issuing contracts and attributes exactly 11.147528 USDC to the wallet. Open the comparison to inspect the receipts or verify both against a live node. [Compare the deposits](https://eeeeye.github.io/daybook-wallet/?lang=en&view=deposits&compare=1) · [查看中文实账](https://eeeeye.github.io/daybook-wallet/?lang=zh&view=deposits&compare=1)
 
@@ -71,3 +71,21 @@ Wenye selected the everyday-wallet use case, set the requirement to build a fres
 OpenAI Codex implemented the browser interface (`src/app.mjs`, `src/app.css`, `src/inspector.mjs`), accounting and reconciliation (`src/ledger.mjs`, `src/statement.mjs`, `src/reader.mjs`, `src/questions.mjs`), ENS and public-data readers (`src/ens.mjs`, `src/network.mjs`, `src/history.mjs`, `src/wallet.mjs`), and their tests in `test/`. It also prepared the public transaction fixtures and the timed narration script and recorder (`src/narration.json`, `src/voice.mjs`). The running reconciliation assistant uses deterministic checks and a local question classifier.
 
 The short public product preview has a synthesized voice. The separate 2:43 screen recording and bilingual script are available for recording original human narration. The recorder saves the finished video to the speaker's computer. [Narration studio](https://eeeeye.github.io/daybook-wallet/narrate.html)
+
+### First build timeline
+
+All times below are on December 6, 2026, in Beijing (UTC+8). The local milestones use the creation times of the original directories, source files and screenshots. Git records the first commit time, and GitHub Actions records the deployment. The two original PNGs were added to the repository after that first release.
+
+| Time | What happened |
+| --- | --- |
+| 01:19:52 | Created the Daybook workspace and its source directory. |
+| 01:21:48 | Created the ledger module. Its first committed version follows the wallet's transfers, identifies swaps and accounts for gas separately. [First ledger source](https://github.com/Eeeeye/daybook-wallet/blob/24cd86509fcbc0696985cd41cf352a359c364f8f/src/ledger.mjs) |
+| 01:29:17–01:32:19 | Created the page markup and browser code for the statement and its receipt view. |
+| 01:34:06 | Captured the first desktop check. The example wallet showed 1,320 USDC received. Aster Studio's signed receipt accounted for 1,100 USDC of work and 140 USDC of reimbursement. A separate 80 USDC payment was still unclassified. |
+| 01:40:51 | Captured the same example wallet again. The statement now had an **In / Out** switch and an **Investigate a deposit** action. The link to the real Uniswap trade had moved from the bottom of the activity list to the top of the page. |
+| 01:56:20 | Committed the journal, the real Ethereum swap fixture, the tests and the built site together. [First commit](https://github.com/Eeeeye/daybook-wallet/commit/24cd86509fcbc0696985cd41cf352a359c364f8f) |
+| 01:57:37–01:58:09 | The first GitHub Pages run started and successfully deployed that commit. [Deployment log](https://github.com/Eeeeye/daybook-wallet/actions/runs/47550838404) |
+
+| First desktop check · 01:34:06 | Second desktop check · 01:40:51 |
+| --- | --- |
+| [![Example statement showing 1,320 USDC received and the selected Aster Studio receipt](evidence/first-build/statement-013406.png)](evidence/first-build/statement-013406.png) | [![The same wallet with the In and Out switch, deposit investigation and real-trade link near the heading](evidence/first-build/statement-014051.png)](evidence/first-build/statement-014051.png) |
