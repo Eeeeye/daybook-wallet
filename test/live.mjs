@@ -14,9 +14,11 @@ const browser = await chromium.launch(
 );
 async function completed(page, timeout = 100000) {
   await page.waitForFunction(
-    () =>
-      !document.querySelector("#import-dialog").open ||
-      document.querySelector("#lookup-status").classList.contains("error"),
+    () => {
+      const dialog = document.querySelector("#import-dialog");
+      return dialog && document.querySelector("#workspace option") &&
+        (!dialog.open || document.querySelector("#lookup-status").classList.contains("error"));
+    },
     null,
     { timeout },
   );
@@ -182,6 +184,7 @@ try {
   console.log("PASS automatic period checks and downloaded mainnet evidence");
   await clean.locator("#close-inspector").click();
   await clean.locator("#case-wallet").click();
+  await clean.waitForURL(url => url.searchParams.get("view") === "wallet-1-" + deposits.wallet);
   await completed(clean, 150000);
   await clean.locator("#history-actions").waitFor({ timeout: 150000 });
   assert.ok(clean.url().includes(deposits.wallet));
