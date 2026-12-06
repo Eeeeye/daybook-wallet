@@ -6,8 +6,8 @@
     <meta name="description" content="Trace a USDC balance change to a real Ethereum transaction with a named Daybook agent." />
     <title>Why did my USDC drop? · Daybook</title>
     <link rel="icon" href="./media/daybook-mark.png" />
-    <link rel="stylesheet" href="./assets/app-271690035eb6.css" />
-    <script defer src="./assets/balance-ui-b9a552ea0565.js"></script>
+    <link rel="stylesheet" href="./assets/app-e06a312b3391.css" />
+    <script defer src="./assets/balance-ui-292694631bcb.js"></script>
   </head>
   <body>
     <header class="mast"><nav class="shell bar" aria-label="Daybook">
@@ -17,6 +17,8 @@
     <main class="shell explain">
       <h1 id="title">Why did my USDC drop?</h1>
       <p class="muted explain-intro" data-label="intro"></p>
+      <details id="request-details" class="request-details" open>
+        <summary id="edit-inputs" hidden><span id="checked-inputs"></span> <span data-label="editInputs"></span></summary>
       <form id="request" class="explain-form">
         <div class="explain-fields">
           <label class="field"><span data-label="wallet"></span><input id="wallet" placeholder="0x…" required maxlength="42" spellcheck="false" autocapitalize="none" /></label>
@@ -31,6 +33,7 @@
         <div class="explain-buttons"><button id="run" class="primary" type="submit" data-label="check"></button>
           <button id="example" class="inline-link" type="button" data-label="example"></button></div>
       </form>
+      </details>
       <p id="progress" class="explain-progress" role="status" aria-live="polite"></p>
       <a id="continue-at" class="inline-link" hidden></a>
       <section id="result" class="explain-result" aria-labelledby="result-title" tabindex="-1" hidden>

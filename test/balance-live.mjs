@@ -24,6 +24,7 @@ try {
   assert.match(await page.locator("#state").innerText(), /Reconciled/);
   assert.match(await page.locator("#return-amount").innerText(), /0.290172 WETH/);
   assert.match(await page.locator("#facts").innerText(), /0 USDC/);
+  assert.equal(await page.locator("#request").isVisible(), false);
   await page.locator("#evidence summary").click();
   assert.deepEqual(await Promise.all(["opening","movement","closing"].map(id => page.locator("#"+id).innerText())),
     ["4,570.709526","−410.967581","4,159.741945"]);
@@ -50,6 +51,7 @@ try {
   await page.locator("#language").click();
   assert.match(await page.locator("#result-title").innerText(), /USDC 已兑换为 WETH/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.locator("#edit-inputs").click();
   await page.locator("#wallet").fill(deposits.wallet);
   assert.equal(await page.locator("#result").isVisible(), false);
   await page.locator("#tx").fill(deposits.records.find(tx => tx.hash.startsWith("0x3d1c")).hash);
@@ -60,6 +62,7 @@ try {
   await page.locator("#evidence summary").click();
   assert.equal(await page.locator("#tx-source").innerText(), "以太坊回执");
   console.log("PASS independent received transfer on a second wallet, Chinese mobile layout and stale evidence cleared");
+  await page.locator("#edit-inputs").click();
   await page.locator("#tx").fill(hash);
   await page.locator("#run").click();
   await page.waitForFunction(() => !document.querySelector("#run").disabled,null,{timeout:95000});

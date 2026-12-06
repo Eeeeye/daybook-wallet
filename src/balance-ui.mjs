@@ -14,6 +14,7 @@ const words = {
   wallet: ["Wallet on Ethereum", "以太坊主网钱包"], hash: ["Transaction hash", "交易哈希"],
   check: ["Explain the change", "查明变化原因"], example: ["Use a real transaction", "填入一笔真实交易"],
   using: ["Reconciliation service", "对账服务"], evidence: ["How Daybook checked this", "Daybook 是怎么核实的"],
+  editInputs: ["Change wallet or transaction", "更换钱包或交易"],
   serviceProof: ["Service found through ENS", "通过 ENS 找到的服务"],
   opening: ["Opening USDC balance", "期初 USDC 余额"], selected: ["This transaction", "这笔交易的变动"],
   closing: ["Closing USDC balance", "期末 USDC 余额"], usdc: ["USDC", "USDC"],
@@ -94,6 +95,7 @@ function render() {
   if (!result) return;
   const r = result, b = r.balance, uni = r.uniswap, n = BigInt(r.transactionUnits);
   const verified = r.status === "verified", swap = r.status !== "conflict" && uni.fullUsdcAttribution;
+  $("checked-inputs").textContent = short(r.wallet) + " · " + provider.name + " (" + networkName(provider.chain) + ")";
   $("result").hidden = false;
   $("state").classList.toggle("warn", !verified);
   $("state").textContent = verified ? t("Reconciled on Ethereum", "已与以太坊余额核平") :
@@ -158,6 +160,8 @@ function clearResult() {
   phase = failure = "";
   $("result").hidden = $("continue-at").hidden = true;
   $("evidence").open = false;
+  $("request-details").open = true;
+  $("edit-inputs").hidden = true;
   $("run").disabled = false;
   status();
 }
@@ -220,8 +224,10 @@ $("request").onsubmit = async event => {
     provider = named;
     result = report;
     render();
+    $("edit-inputs").hidden = false;
+    $("request-details").open = false;
     $("result").focus({ preventScroll: true });
-    $("result").scrollIntoView({ block: "nearest" });
+    window.scrollTo({ top: 0, behavior: "instant" });
   } catch (error) {
     if (run.signal.aborted) return;
     failure = ["nodirectory", "noadvice", "issuer", "mismatch"].includes(error.message) ? "service" :

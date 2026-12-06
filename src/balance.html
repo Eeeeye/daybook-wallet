@@ -17,6 +17,8 @@
     <main class="shell explain">
       <h1 id="title">Why did my USDC drop?</h1>
       <p class="muted explain-intro" data-label="intro"></p>
+      <details id="request-details" class="request-details" open>
+        <summary id="edit-inputs" hidden><span id="checked-inputs"></span> <span data-label="editInputs"></span></summary>
       <form id="request" class="explain-form">
         <div class="explain-fields">
           <label class="field"><span data-label="wallet"></span><input id="wallet" placeholder="0x…" required maxlength="42" spellcheck="false" autocapitalize="none" /></label>
@@ -31,6 +33,7 @@
         <div class="explain-buttons"><button id="run" class="primary" type="submit" data-label="check"></button>
           <button id="example" class="inline-link" type="button" data-label="example"></button></div>
       </form>
+      </details>
       <p id="progress" class="explain-progress" role="status" aria-live="polite"></p>
       <a id="continue-at" class="inline-link" hidden></a>
       <section id="result" class="explain-result" aria-labelledby="result-title" tabindex="-1" hidden>

@@ -36,7 +36,16 @@
 .debit-question { padding: 10px 15px; color: var(--ink); background: var(--paper); border-radius: 999px; font-weight: 600; }
 .debit-question b { margin-inline-start: 8px; }
 .debit-focus:hover .debit-question { text-decoration: underline; text-underline-offset: 3px; }
+.debit-focus:not([hidden]) + .overview .balance {
+  --hero: var(--paper); --herotext: var(--ink); --heromute: var(--muted);
+  border: 1px solid var(--line);
+}
+.debit-focus:not([hidden]) + .overview .side-switch { background: var(--soft); }
+.debit-focus:not([hidden]) + .overview .side-switch button { color: var(--ink); }
+.debit-focus:not([hidden]) + .overview .side-switch button[aria-pressed="true"] { background: var(--paper); }
 .explain-intro { margin: 10px 0 25px; max-width: 74ch; }
+.request-details > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding-block: 4px 12px; }
+.request-details > summary span:last-child { color: var(--action); font-weight: 600; margin-inline-start: 8px; }
 .explain-form, .explain-result { padding: clamp(16px, 2.4vw, 30px); border: 1px solid var(--line); border-radius: 20px; background: var(--paper); }
 .explain-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); gap: 16px; }
 .service-choice { margin: 15px 0 0; font-size: 14px; color: var(--muted); }
@@ -49,6 +58,7 @@
 .explain-progress { min-height: 1.4em; color: var(--muted); margin: 12px 2px; font-size: 15px; }
 .explain-progress:empty { min-height: 0; margin-block: 10px; }
 .explain-result { scroll-margin-top: 76px; box-shadow: var(--shadow); }
+.explain-result:focus-visible { outline: 2px solid var(--credit); outline-offset: 2px; }
 .explain-result h2 { margin: 10px 0 2px; font-size: clamp(24px,3.2vw,37px); line-height: 1.18; letter-spacing: -.035em; }
 .explain-result header p { margin: 5px 0 15px; color: var(--muted); }
 .asset-path {
