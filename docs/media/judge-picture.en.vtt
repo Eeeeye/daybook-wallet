@@ -1,109 +1,115 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:04.696
-My wallet is down almost four hundred and eleven USDC.
+00:00:00.000 --> 00:00:00.947
+Hi, I’m Wenye.
 
-00:00:04.696 --> 00:00:06.000
-Did I spend it?
+00:00:00.947 --> 00:00:09.000
+Daybook reads your wallet’s transaction receipts and shows what you received, spent, or swapped in one clear statement.
 
-00:00:06.000 --> 00:00:07.266
+00:00:09.000 --> 00:00:13.253
+This wallet is down almost four hundred and eleven USDC.
+
+00:00:13.253 --> 00:00:15.000
+Did the owner spend it?
+
+00:00:15.000 --> 00:00:16.266
 I open the debit.
 
-00:00:07.266 --> 00:00:13.000
+00:00:16.266 --> 00:00:22.000
 Daybook follows its ENS record on Sepolia and reads the Ethereum transaction.
 
-00:00:13.000 --> 00:00:18.079
-I got about point two nine wrapped ether back from Uniswap.
+00:00:22.000 --> 00:00:27.703
+The wallet got about point two nine wrapped ether back from Uniswap.
 
-00:00:18.079 --> 00:00:22.126
-The amount I paid to anyone else was zero USDC.
+00:00:27.703 --> 00:00:30.639
+Zero USDC went to outside payments.
 
-00:00:22.126 --> 00:00:26.000
-The network fee was paid separately in ether.
+00:00:30.639 --> 00:00:35.000
+The wallet paid its network fee separately in ether.
 
-00:00:26.000 --> 00:00:29.482
+00:00:35.000 --> 00:00:38.482
 Here are the balances before and after the block.
 
-00:00:29.482 --> 00:00:37.513
+00:00:38.482 --> 00:00:46.513
 Daybook checked the other transfers and matched the pool on the receipt to the one returned by Uniswap’s factory.
 
-00:00:37.513 --> 00:00:40.000
+00:00:46.513 --> 00:00:49.000
 The unexplained difference is zero.
 
-00:00:40.000 --> 00:00:41.974
+00:00:49.000 --> 00:00:50.974
 Here’s a second wallet.
 
-00:00:41.974 --> 00:00:49.354
+00:00:50.974 --> 00:00:58.354
 Two deposits show exactly the same amount, eleven point one four seven five two eight.
 
-00:00:49.354 --> 00:00:53.131
+00:00:58.354 --> 00:01:02.131
 Even their shortened sender addresses match.
 
-00:00:53.131 --> 00:00:56.478
+00:01:02.131 --> 00:01:05.478
 They arrived twenty-four seconds apart.
 
-00:00:56.478 --> 00:01:00.597
+00:01:05.478 --> 00:01:09.597
 Looking at a wallet history, I might count both.
 
-00:01:00.597 --> 00:01:03.000
+00:01:09.597 --> 00:01:12.000
 Did I really get paid twice?
 
-00:01:03.000 --> 00:01:05.314
+00:01:12.000 --> 00:01:14.314
 Let's compare the receipts.
 
-00:01:05.314 --> 00:01:09.771
+00:01:14.314 --> 00:01:18.771
 The first transfer came from Circle's USDC contract.
 
-00:01:09.771 --> 00:01:18.257
+00:01:18.771 --> 00:01:27.257
 Twenty-four seconds later, another contract issued a different token with a similar-looking symbol.
 
-00:01:18.257 --> 00:01:22.971
+00:01:27.257 --> 00:01:31.971
 I can check both receipts against a live Ethereum node.
 
-00:01:22.971 --> 00:01:25.971
+00:01:31.971 --> 00:01:34.971
 Only the first transfer added USDC.
 
-00:01:25.971 --> 00:01:30.000
+00:01:34.971 --> 00:01:39.000
 Daybook keeps the other token in its own total.
 
-00:01:30.000 --> 00:01:33.831
+00:01:39.000 --> 00:01:42.831
 I'll label the first address June payer.
 
-00:01:33.831 --> 00:01:36.705
+00:01:42.831 --> 00:01:45.705
 The label stays in my browser.
 
-00:01:36.705 --> 00:01:41.207
+00:01:45.705 --> 00:01:50.207
 Now I can ask how much USDC June payer sent me.
 
-00:01:41.207 --> 00:01:46.379
+00:01:50.207 --> 00:01:55.379
 The answer links straight to the one matching receipt.
 
-00:01:46.379 --> 00:01:55.000
+00:01:55.379 --> 00:02:04.000
 I no longer have to compare forty hexadecimal characters every time I look up this person.
 
-00:01:55.000 --> 00:01:59.563
+00:02:04.000 --> 00:02:08.563
 An amount alone can't tell me whether I was paid for work.
 
-00:01:59.563 --> 00:02:04.756
+00:02:08.563 --> 00:02:13.756
 In this example wallet, eighty USDC arrived without a description.
 
-00:02:04.756 --> 00:02:06.959
+00:02:13.756 --> 00:02:15.959
 I ask whether it was salary.
 
-00:02:06.959 --> 00:02:16.322
+00:02:15.959 --> 00:02:25.322
 The assistant leaves the purpose open, then checks a signed payment receipt against the sender, amount and transaction.
 
-00:02:16.322 --> 00:02:18.761
+00:02:25.322 --> 00:02:27.761
 It finds a train reimbursement.
 
-00:02:18.761 --> 00:02:23.876
+00:02:27.761 --> 00:02:32.876
 Reimbursements rise from one hundred forty to two hundred twenty.
 
-00:02:23.876 --> 00:02:26.000
+00:02:32.876 --> 00:02:35.000
 Work income stays the same.
 
-00:02:26.000 --> 00:02:34.018
+00:02:35.000 --> 00:02:43.018
 Back at the first wallet, I download one report with both balances, the ENS service record and the verified Uniswap pool.
 
-00:02:34.018 --> 00:02:37.000
+00:02:43.018 --> 00:02:46.000
 I can check where the money went again later.
