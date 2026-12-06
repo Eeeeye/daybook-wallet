@@ -159,8 +159,8 @@ export const messages = {
   addrlabel: ["Wallet address or ENS name", "钱包地址或 ENS 名称"],
   hashlabel: ["Transaction hash", "交易哈希"],
   wallethint: [
-    "Reads up to six recent public transactions. An .eth name is resolved on the selected network.",
-    "读取最多六笔近期公开交易。.eth 名称按所选网络解析。",
+    "Start with six recent transactions and load earlier activity as needed. ENS names resolve on the selected network.",
+    "先读最近六笔，再按需加载更早的交易。ENS 名称按所选网络解析。",
   ],
   txhint: [
     "Uses the sender’s view by default. Add another involved address to see its side.",
@@ -269,6 +269,36 @@ export const messages = {
   cancel: ["Close", "关闭"],
 };
 export const extra = {
+  depositcase: ["Two real deposits", "两笔真实来款"],
+  othercoin: ["Different token · 0 USDC received", "另一种代币 · USDC 到账 0"],
+  othercredit: [
+    "This receipt contributed 0 USDC. Its amount is listed separately under the token contract that issued it.",
+    "这笔交易的 USDC 到账金额为 0。实际收到的另一种代币按其合约单独记账。",
+  ],
+  opencompare: ["Compare two real deposits", "对照两笔真实来款"],
+  openfullwallet: ["Open the live wallet", "打开这个钱包的实时账单"],
+  scopecase: [
+    "Ethereum · June 22, 2026 · Two archived public receipts. Both can be checked on chain.",
+    "以太坊主网 · 2026 年 6 月 22 日 · 已归档两份真实回执，可在链上复核。",
+  ],
+  parties: ["View by address", "按往来地址查看"],
+  partyhistory: ["Payment history", "查看与这个地址的往来"],
+  privatelabel: ["Your private label", "本机备注名"],
+  asksimilar: [
+    "Why do two deposits look the same?",
+    "这两笔来款为什么看起来一样？",
+  ],
+  older: ["Load earlier activity", "加载更早的交易"],
+  refreshwallet: ["Check for new activity", "检查最新交易"],
+  uptodate: ["No additional activity found.", "没有发现更多交易。"],
+  historyend: [
+    "Reached the end of the available address history.",
+    "已读到公开索引返回的最早记录。",
+  ],
+  sessiononly: [
+    "The extra history is available in this tab only.",
+    "新增记录已保留在当前标签页。",
+  ],
   watchdemo: ["Watch the walkthrough", "观看操作演示"],
   matchreference: ["Find a payment from a receipt", "凭收据找交易"],
   direction: ["Money movement", "资金方向"],

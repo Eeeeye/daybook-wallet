@@ -1,5 +1,12 @@
 import example from "./example.json";
 import mainnet from "./mainnet.json";
+import depositReceipts from "./deposits.json";
+import {
+  addressAbbreviations,
+  paymentParty,
+  similarDeposits,
+} from "./relationships.mjs";
+import { mountInspector } from "./inspector.mjs";
 import {
   addressInput,
   describe,
@@ -11,7 +18,8 @@ import {
 } from "./ledger.mjs";
 import { checkAdvice } from "./advice.mjs";
 import { categories, journalRows, noteKey, statement } from "./statement.mjs";
-import { ensIdentity, loadTransaction, recentHashes } from "./network.mjs";
+import { ensIdentity, loadTransaction } from "./network.mjs";
+import { readWalletPage } from "./wallet.mjs";
 import { investigate } from "./reader.mjs";
 import { matchReference } from "./match.mjs";
 import { answerQuestion } from "./questions.mjs";
@@ -64,13 +72,21 @@ const real = {
   records: [mainnet],
   archived: true,
 };
+const deposits = {
+  id: "deposits",
+  chain: 1,
+  wallet: depositReceipts.wallet,
+  records: depositReceipts.records,
+  archived: true,
+};
+const builtins = [sample, deposits, real];
 const validWorkspace = (w) =>
   w &&
   ["wallet", "tx"].includes(w.mode) &&
   networks[w.chain] &&
   lower(w.wallet) &&
   Array.isArray(w.records) &&
-  w.records.length <= 6 &&
+  (w.mode === "wallet" || w.records.length > 0) &&
   w.records.every(
     (r) =>
       validHash(r.hash) &&
@@ -87,10 +103,11 @@ let notes = read("notes", {});
 if (!notes || typeof notes !== "object" || Array.isArray(notes)) notes = {};
 let proofs = read("proofs", {});
 if (!proofs || typeof proofs !== "object" || Array.isArray(proofs)) proofs = {};
+let aliases = read("aliases", {});
+if (!aliases || typeof aliases !== "object" || Array.isArray(aliases))
+  aliases = {};
 let workspace =
-  query.get("view") === "real"
-    ? real
-    : imports.find((x) => x.id === query.get("view")) || sample;
+  [...builtins, ...imports].find((w) => w.id === query.get("view")) || sample;
 let asked = "",
   dealingWith = "";
 let period = "",
@@ -102,12 +119,39 @@ let period = "",
   mode = "wallet",
   importRun = 0,
   abort;
-let current = [],
+let allEntries = [],
+  depositPairs = [],
+  pairByHash = new Map(),
+  abbreviated = new Map(),
+  current = [],
   visible = [],
   focused = null,
   toastTimer;
 const identityCache = new Map(),
   identityRequests = new Map();
+let historyController;
+const inspector = mountInspector({
+  context: () => ({
+    rows: allEntries,
+    pairs: depositPairs,
+    current,
+    period,
+    lang,
+    periodText: $("period").selectedOptions[0]?.textContent || tr("alltime"),
+    name: displayName,
+    alias: aliasFor,
+    ens: (address) => verifiedName(workspace.chain, address),
+  }),
+  openReceipt: openEntry,
+  saveAlias(address, value) {
+    const key = aliasKey(address);
+    if (value) aliases[key] = value.slice(0, 40);
+    else delete aliases[key];
+    const saved = write("aliases", aliases);
+    render();
+    return saved;
+  },
+});
 const marks = {
   received: "↙",
   sent: "↗",
@@ -133,7 +177,8 @@ function toast(s) {
 }
 const identityKey = (chain, address) => chain + "/" + lower(address);
 function verifiedName(chain, address) {
-  return identityCache.get(identityKey(chain, address))?.name || "";
+  const identity = identityCache.get(identityKey(chain, address));
+  return identity?.confirmed ? identity.name : "";
 }
 function addressIdentity(chain, address) {
   const key = identityKey(chain, address);
@@ -150,11 +195,25 @@ function addressIdentity(chain, address) {
     );
   return identityRequests.get(key);
 }
+const aliasKey = (address) =>
+  [
+    workspace.example ? "sample" : "public",
+    workspace.chain,
+    workspace.wallet.toLowerCase(),
+    address,
+  ].join("/");
+const aliasFor = (address) =>
+  typeof aliases[aliasKey(address)] === "string"
+    ? aliases[aliasKey(address)]
+    : "";
 function displayName(addr) {
   if (!addr) return "—";
+  if (aliasFor(addr)) return aliasFor(addr);
   if (workspace.example && example.labels[addr])
     return addr === example.studio ? tr("studio") : example.labels[addr];
-  return verifiedName(workspace.chain, addr) || short(addr);
+  return (
+    verifiedName(workspace.chain, addr) || abbreviated.get(addr) || short(addr)
+  );
 }
 function counter(e) {
   return e.counterparties.length === 1 ? displayName(e.counterparties[0]) : "";
@@ -183,10 +242,9 @@ function title(e) {
       " → " +
       e.incoming.map((x) => x.symbol).join(" + ")
     );
+  const party = paymentParty(e);
   const name =
-    e.counterparties.length === 1 &&
-    !workspace.example &&
-    verifiedName(workspace.chain, e.counterparties[0]);
+    party && (!workspace.example || aliasFor(party)) && displayName(party);
   if (name && e.kind === "received")
     return lang === "zh" ? "来自 " + name : "From " + name;
   if (name && e.kind === "sent")
@@ -195,12 +253,21 @@ function title(e) {
   return tr(e.kind === "activity" ? "other" : e.kind);
 }
 function subtitle(e) {
+  if (pairByHash.get(e.raw.hash)?.other === e) return tr("othercoin");
   if (e.verified) return tr("signed");
   if (e.kind === "swap") return "Uniswap v" + e.pools[0].version;
   if (e.category === "own") return tr("own");
+  if (paymentParty(e) && aliasFor(paymentParty(e)))
+    return (
+      tr("privatelabel") +
+      " · " +
+      (abbreviated.get(paymentParty(e)) || short(paymentParty(e)))
+    );
   if (e.memo || e.category !== "unknown") return tr("notestag");
   if (e.needsReview)
-    return tr("review") + (counter(e) ? " · " + counter(e) : "");
+    return (
+      tr("review") + (workspace.example && counter(e) ? " · " + counter(e) : "")
+    );
   return tr(
     e.kind === "approval"
       ? "spendlimit"
@@ -223,6 +290,7 @@ const status = (id, msg, err = false) => {
   el.classList.toggle("error", err);
 };
 function workspaceName(w) {
+  if (w.id === "deposits") return tr("depositcase");
   return w.example
     ? tr("sample")
     : w.id === "real"
@@ -245,6 +313,10 @@ function relocate() {
 }
 function activate(w) {
   if ($("mobile-sheet").open) $("mobile-sheet").close();
+  if ($("activity-inspector").open) $("activity-inspector").close();
+  historyController?.abort();
+  historyController = null;
+  $("history-status").textContent = "";
   workspace = w;
   period = "";
   filter = "all";
@@ -284,8 +356,11 @@ async function enrichNames(w) {
       const heading = $("receipt").querySelector("h2");
       if (heading) heading.textContent = title(focused);
       const field = $("party-value");
-      if (field) field.textContent = counter(focused);
+      if (field && focused.counterparties.length === 1)
+        field.textContent = focused.counterparties[0];
     }
+    inspector.updateHighlights();
+    showAnswer();
   }
 }
 function translators() {
@@ -297,7 +372,7 @@ function translators() {
   $("search").placeholder = tr("search");
   $("search").setAttribute("aria-label", tr("search"));
   $("cancel-import").setAttribute("aria-label", tr("cancel"));
-  const wks = [sample, real, ...imports];
+  const wks = [...builtins, ...imports];
   $("workspace").innerHTML = wks
     .map(
       (w) =>
@@ -325,22 +400,29 @@ function translators() {
           "</option>",
       )
       .join("") +
-    (months.length !== 1
+    (months.length !== 1 || period === "all"
       ? '<option value="all">' + tr("alltime") + "</option>"
       : "");
   $("period").value = period;
   $("scope").textContent = workspace.example
     ? tr("scopesample")
-    : workspace.id === "real"
-      ? workspace.archived
-        ? tr("scopecapture")
-        : "Ethereum · " + tr("loaded")
-      : networks[workspace.chain].name +
-        " · " +
-        (workspace.name || short(workspace.wallet)) +
-        " · " +
-        tr("onlyloaded") +
-        (workspace.partial ? " " + tr("partialload") : "");
+    : workspace.id === "deposits"
+      ? tr("scopecase")
+      : workspace.id === "real"
+        ? workspace.archived
+          ? tr("scopecapture")
+          : "Ethereum · " + tr("loaded")
+        : networks[workspace.chain].name +
+          " · " +
+          (workspace.name || short(workspace.wallet)) +
+          " · " +
+          (workspace.mode === "wallet"
+            ? lang === "zh"
+              ? "已载入 " + workspace.records.length + " 笔。 "
+              : workspace.records.length + " loaded. "
+            : "") +
+          tr("onlyloaded") +
+          (workspace.partial ? " " + tr("partialload") : "");
   for (const b of document.querySelectorAll("[data-filter]")) {
     b.textContent = tr(
       b.dataset.filter === "swap" ? "swapfilter" : b.dataset.filter,
@@ -348,6 +430,15 @@ function translators() {
     b.setAttribute("aria-pressed", String(filter === b.dataset.filter));
   }
   $("example-mainnet").hidden = workspace.id === "real";
+  $("compare-example").hidden = workspace.id === "deposits";
+  $("compare-example").href = "?lang=" + lang + "&view=deposits";
+  $("case-wallet").hidden = workspace.id !== "deposits";
+  $("case-wallet").href = "?lang=" + lang + "&view=wallet-1-" + deposits.wallet;
+  $("close-inspector").setAttribute("aria-label", tr("cancel"));
+  $("history-actions").hidden = workspace.mode !== "wallet";
+  $("load-older").hidden =
+    workspace.more === false && !workspace.missing?.length;
+  $("load-older").disabled = $("refresh-wallet").disabled = !!historyController;
   $("reset-example").hidden = !workspace.example;
   $("close-receipt").setAttribute("aria-label", tr("cancel"));
   $("close-match").setAttribute("aria-label", tr("cancel"));
@@ -355,9 +446,11 @@ function translators() {
   $("sample-question").textContent = tr(
     workspace.example
       ? "askdeposit"
-      : workspace.id === "real"
-        ? "askexchanges"
-        : "askreceived",
+      : workspace.id === "deposits"
+        ? "asksimilar"
+        : workspace.id === "real"
+          ? "askexchanges"
+          : "askreceived",
   );
   for (const el of document.querySelectorAll("[data-side]")) {
     el.textContent = tr(el.dataset.side === "sent" ? "sideout" : "sidein");
@@ -500,6 +593,8 @@ function matches(e) {
     subtitle(e),
     e.raw.hash,
     ...e.counterparties,
+    ...e.counterparties.map(displayName),
+    ...e.counterparties.map((a) => verifiedName(workspace.chain, a)),
     ...e.changes.map((x) => x.symbol),
     e.memo,
     tr(e.kind),
@@ -589,6 +684,7 @@ function receipt() {
   }
   const r = e.raw,
     x = primaryAmount(e),
+    matched = pairByHash.get(r.hash),
     verified = e.verified,
     issued = seeded().issuers?.[r.hash];
   const reason = verified
@@ -644,8 +740,23 @@ function receipt() {
     ' UTC</p><div class="proof-box"><strong>' +
     tr("outcome") +
     "</strong>" +
-    esc(tr(reason)) +
+    esc(tr(matched?.other === e ? "othercredit" : reason)) +
     "</div>";
+  if (paymentParty(e))
+    h +=
+      '<div class="receipt-actions"><button type="button" class="inline-link" data-party-history>' +
+      esc(tr("partyhistory")) +
+      " · " +
+      esc(displayName(paymentParty(e))) +
+      "</button>";
+  if (matched)
+    h +=
+      '<button type="button" class="inline-link compare-source" data-open-pair="' +
+      esc(matched.other.raw.hash) +
+      '">' +
+      esc(tr("opencompare")) +
+      " ›</button>";
+  if (paymentParty(e)) h += "</div>";
   if (e.kind === "received" && e.needsReview && !verified)
     h +=
       '<div class="proof-box"><strong>' +
@@ -760,7 +871,7 @@ function receipt() {
       "<div><dt>" +
       tr("otherparty") +
       '</dt><dd id="party-value">' +
-      esc(displayName(other)) +
+      esc(other) +
       "</dd></div>";
   if (e.approval) h += line(tr("approvalspender"), short(e.approval.spender));
   if (!workspace.example) h += line(tr("block"), String(r.block));
@@ -798,19 +909,50 @@ function receipt() {
 }
 function render() {
   translators();
-  current = journalRows(seeded(), notes).filter(
+  allEntries = journalRows(seeded(), notes);
+  depositPairs = similarDeposits(allEntries);
+  pairByHash = new Map();
+  for (const pair of depositPairs) {
+    if (!pairByHash.has(pair.actual.raw.hash))
+      pairByHash.set(pair.actual.raw.hash, pair);
+    pairByHash.set(pair.other.raw.hash, pair);
+  }
+  abbreviated = addressAbbreviations(allEntries);
+  current = allEntries.filter(
     (x) => period === "all" || x.raw.time.startsWith(period),
   );
+  const senders = current
+    .filter((e) => e.kind === "received")
+    .map(paymentParty)
+    .filter(Boolean);
+  const payer = senders.find(aliasFor) || senders[0];
+  $("question").placeholder = payer
+    ? lang === "zh"
+      ? displayName(payer) + " 给我转了多少？"
+      : "How much did " + displayName(payer) + " send me?"
+    : tr("askreceived");
   overview();
   list();
   receipt();
   showAnswer();
+  inspector.updateHighlights();
 }
 function showAnswer() {
   const parent = $("journal-answer");
   parent.hidden = !asked;
   if (!asked) return;
-  const reply = answerQuestion(asked, current, lang);
+  const reply = answerQuestion(
+    asked,
+    current,
+    lang,
+    displayName,
+    allEntries,
+    (address) => [
+      abbreviated.get(address),
+      verifiedName(workspace.chain, address),
+      workspace.example && example.labels[address],
+    ],
+  );
   $("answer-text").textContent = reply.text;
   const sources = $("answer-sources");
   sources.replaceChildren();
@@ -845,16 +987,22 @@ $("question-form").addEventListener("submit", (ev) => {
 $("sample-question").addEventListener("click", () =>
   submitQuestion($("sample-question").textContent),
 );
-$("answer-sources").addEventListener("click", (ev) => {
-  const target = ev.target.closest("[data-source]");
-  if (!target) return;
-  selected = target.dataset.source;
+function openEntry(hash) {
+  const entry = allEntries.find((e) => e.raw.hash === hash);
+  if (!entry) return;
+  if (period !== "all" && !entry.raw.time.startsWith(period))
+    period = entry.raw.time.slice(0, 7);
+  selected = hash;
   filter = "all";
   search = "";
   $("search").value = "";
   render();
   showReceipt();
   if (!mobile.matches) $("receipt").scrollIntoView({ block: "nearest" });
+}
+$("answer-sources").addEventListener("click", (ev) => {
+  const target = ev.target.closest("[data-source]");
+  if (target) openEntry(target.dataset.source);
 });
 async function findReceipt(entry, button, output, fromQuestion = false) {
   const active = workspace,
@@ -932,6 +1080,8 @@ $("review-next").addEventListener("click", () => {
 });
 $("reset-example").addEventListener("click", () => {
   if (!workspace.example) return;
+  for (const address of abbreviated.keys()) delete aliases[aliasKey(address)];
+  write("aliases", aliases);
   for (const raw of workspace.records) {
     const k = noteKey(workspace, raw.hash);
     delete notes[k];
@@ -1065,7 +1215,7 @@ for (const b of document.querySelectorAll("[data-filter]"))
     render();
   });
 $("workspace").addEventListener("change", (e) => {
-  const w = [sample, real, ...imports].find((w) => w.id === e.target.value);
+  const w = [...builtins, ...imports].find((w) => w.id === e.target.value);
   if (w) {
     activate(w);
     enrichNames(w);
@@ -1120,6 +1270,14 @@ $("receipt").addEventListener("submit", (ev) => {
 $("receipt").addEventListener("click", async (ev) => {
   const b = ev.target.closest("button");
   if (!b || !focused) return;
+  if (b.hasAttribute("data-party-history")) {
+    inspector.openContact(paymentParty(focused));
+    return;
+  }
+  if (b.dataset.openPair) {
+    inspector.openPair(b.dataset.openPair);
+    return;
+  }
   if (b.hasAttribute("data-list")) {
     $("activity-title").setAttribute("tabindex", "-1");
     $("activity-title").focus();
@@ -1158,7 +1316,9 @@ $("receipt").addEventListener("click", async (ev) => {
       if (info.name) {
         list();
         $("receipt").querySelector("h2").textContent = title(entry);
-        if ($("party-value")) $("party-value").textContent = info.name;
+        if ($("party-value")) $("party-value").textContent = a;
+        inspector.updateHighlights();
+        showAnswer();
       }
     } catch {
       output.textContent = tr("neterror");
@@ -1177,7 +1337,7 @@ $("receipt").addEventListener("click", async (ev) => {
       const tx = await loadTransaction(active.chain, hash);
       if (workspace !== active || focused?.raw.hash !== hash) return;
       active.records = active.records.map((r) => (r.hash === hash ? tx : r));
-      active.archived = false;
+      if (active.id !== "deposits") active.archived = false;
       if (imports.includes(active)) write("imports", imports);
       render();
       $("chain-proof").open = true;
@@ -1238,6 +1398,12 @@ function endLookup() {
 }
 function openImport() {
   endLookup();
+  if (historyController) {
+    historyController.abort();
+    historyController = null;
+    translators();
+    status("history-status", "");
+  }
   $("import-form").reset();
   status("lookup-status", "");
   setImportMode("wallet");
@@ -1312,7 +1478,7 @@ $("import-form").addEventListener("submit", async (ev) => {
     let wallet,
       name = "",
       records = [],
-      partial = false,
+      pageState = {},
       id;
     if (which === "tx") {
       if (!validHash(input)) throw Error("hash");
@@ -1336,48 +1502,96 @@ $("import-form").addEventListener("submit", async (ev) => {
         name = resolution.name;
       }
       if (run !== importRun) return;
-      const result = await recentHashes(chain, wallet, sig);
-      partial = result.partial;
-      if (!result.hashes.length) throw Error("none");
-      for (let i = 0; i < result.hashes.length; i += 2) {
-        const batch = await Promise.allSettled(
-          result.hashes
-            .slice(i, i + 2)
-            .map((h) => loadTransaction(chain, h, sig)),
-        );
-        if (run !== importRun) return;
-        for (const b of batch) {
-          if (b.status === "fulfilled" && describe(b.value, wallet).relevant)
-            records.push(b.value);
-          else partial = true;
-        }
-        status(
-          "lookup-status",
-          tr("loading") +
-            " " +
-            Math.min(i + 2, result.hashes.length) +
-            "/" +
-            result.hashes.length,
-        );
-      }
-      if (!records.length) throw Error("network");
       id = "wallet-" + chain + "-" + wallet;
+      const previous = imports.find((w) => w.id === id);
+      pageState = await readWalletPage({
+        chain,
+        wallet,
+        previous,
+        refresh: true,
+        signal: sig,
+        onProgress: (done, total) => {
+          if (run === importRun)
+            status("lookup-status", tr("loading") + " " + done + "/" + total);
+        },
+      });
+      records = pageState.records;
     }
     if (run !== importRun) return;
-    const w = { id, chain, wallet, name, records, partial, mode: which };
+    const w = { id, chain, wallet, name, records, mode: which, ...pageState };
     imports = [w, ...imports.filter((x) => x.id !== id)].slice(0, 4);
-    write("imports", imports);
+    const persisted = write("imports", imports);
     $("import-dialog").close();
     activate(w);
     enrichNames(w);
     window.scrollTo(0, 0);
-    if (partial) toast(tr("partialload"));
+    if (!persisted) toast(tr("sessiononly"));
+    else if (w.partial) toast(tr("partialload"));
   } catch (e) {
     if (run === importRun) status("lookup-status", errorText(e), true);
   } finally {
     if (run === importRun) $("go").disabled = false;
   }
 });
+async function extendWallet(refresh) {
+  if (historyController || workspace.mode !== "wallet") return;
+  const active = workspace,
+    controller = new AbortController();
+  historyController = controller;
+  translators();
+  status("history-status", tr("loading"));
+  try {
+    const updated = await readWalletPage({
+      chain: active.chain,
+      wallet: active.wallet,
+      previous: active,
+      refresh,
+      signal: controller.signal,
+      onProgress: (done, total) => {
+        if (historyController === controller)
+          status("history-status", tr("loading") + " " + done + "/" + total);
+      },
+    });
+    if (workspace !== active || historyController !== controller) return;
+    const prior = new Set(active.records.map((r) => r.hash)),
+      added = updated.records.filter((r) => !prior.has(r.hash)).length;
+    Object.assign(active, updated);
+    const saved = write("imports", imports);
+    if (added && !refresh) period = "all";
+    render();
+    const count = active.records.length;
+    const result = added
+      ? lang === "zh"
+        ? "新增 " + added + " 笔，已载入 " + count + " 笔。"
+        : "Added " + added + " · " + count + " loaded."
+      : tr("uptodate");
+    status(
+      "history-status",
+      [
+        result,
+        active.partial
+          ? tr("partialload")
+          : !active.more
+            ? tr("historyend")
+            : "",
+        !saved ? tr("sessiononly") : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+    enrichNames(active);
+  } catch (e) {
+    if (historyController === controller)
+      status("history-status", errorText(e), true);
+  } finally {
+    if (historyController === controller) {
+      historyController = null;
+      translators();
+    }
+  }
+}
+$("load-older").addEventListener("click", () => extendWallet(false));
+$("refresh-wallet").addEventListener("click", () => extendWallet(true));
 render();
 // Share only public chain identifiers. Local notes and issuer documents stay in this browser.
 const shared = query.get("view") || "",

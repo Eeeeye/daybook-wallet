@@ -1,4 +1,9 @@
-import { quantity } from "./ledger.mjs";
+import { lower, quantity, short } from "./ledger.mjs";
+import {
+  paymentGroups,
+  paymentParty,
+  similarDeposits,
+} from "./relationships.mjs";
 import { paymentsMatching, readReference, withinReference } from "./match.mjs";
 import { statement } from "./statement.mjs";
 import { text } from "./words.mjs";
@@ -6,6 +11,29 @@ import { text } from "./words.mjs";
 // A small example-based intent classifier selects read-only accounting tools.
 // Question text stays in the browser. Monetary facts always come from journal rows.
 const examples = {
+  similar: [
+    "why do two deposits look the same",
+    "did the same deposit get counted twice",
+    "which deposit is the real USDC",
+    "compare two identical payments",
+    "why are there two transfers for the same amount",
+    "这两笔来款为什么看起来一样",
+    "怎么有两笔一模一样的收款",
+    "这笔 USDC 算了两次吗",
+    "哪一笔是真的 USDC",
+    "两笔同额入账有什么区别",
+  ],
+  repeat: [
+    "who paid me more than once",
+    "which senders paid me several times",
+    "show repeat senders",
+    "which payments came from the same address",
+    "谁给我转过不止一次",
+    "谁给我转过好几次钱",
+    "哪些款来自同一个地址",
+    "哪些地址经常给我打款",
+    "谁多次给我转账",
+  ],
   received: [
     "how much money did I receive",
     "how much came into this wallet",
@@ -202,7 +230,113 @@ function requestedSymbols(input, rows) {
       .map((name) => name.toUpperCase()),
   );
 }
-export function answerQuestion(input, rows, lang) {
+// Isolate the person in a payment-total question before choosing a currency.
+const contactQuestions = [
+  ["received", /\b(?:received?|collect(?:ed)?|get|got)\b.*?\bfrom\s+(.+)/i],
+  ["received", /\bdid\s+(.+?)\s+(?:send|pay|transfer)\s+(?:to\s+)?me\b/i],
+  ["sent", /\b(?:send|sent|pay|paid|transfer(?:red)?)\b.*?\bto\s+(.+)/i],
+  [
+    "received",
+    /(?:我从|^从)\s*(.+?)\s*(?:那里|这边)?(?:一共|总共)?收(?:到|过|了)/u,
+  ],
+  ["received", /^(.+?)(?:一共|总共)?\s*(?:给我|向我)\s*(?:转|付|打|汇)/u],
+  [
+    "sent",
+    /(?:我(?:一共|总共)?(?:转给|付给)|^转给)\s*(.+?)\s*(?:一共|总共)?(?:多少|几笔|几次|的总额)/u,
+  ],
+  [
+    "sent",
+    /我(?:一共|总共)?(?:给|向)\s*(.+?)\s*(?:一共|总共)?(?:转|付|打|汇)/u,
+  ],
+];
+function contactQuestion(input) {
+  if (!/how (?:much|many)|\btotal\b|多少|几[笔次]|总额|合计/i.test(input))
+    return null;
+  for (const [direction, pattern] of contactQuestions) {
+    const target = pattern
+      .exec(input)?.[1]
+      ?.trim()
+      .replace(/[.?!。？！]+$/u, "");
+    if (target) return { direction, target };
+  }
+  return null;
+}
+export function answerQuestion(
+  input,
+  rows,
+  lang,
+  nameFor = short,
+  directory = rows,
+  otherNames = () => [],
+) {
+  const question = contactQuestion(input);
+  if (!question) return journalAnswer(input, rows, lang, nameFor);
+  const { direction, target } = question;
+  const zh = lang === "zh";
+  const contacts = paymentGroups(directory);
+  const targets = [target, target.replace(/\s+in\s+[a-z][a-z0-9._-]*$/i, "")];
+  let matching = [],
+    term;
+  // An exact match prevents similarly spelled names from borrowing one another's payments.
+  for (term of targets) {
+    if (lower(term)) {
+      matching = contacts.filter((contact) => contact.address === lower(term));
+      break;
+    }
+    matching = contacts.filter(({ address }) =>
+      [address, short(address), nameFor(address), ...otherNames(address)].some(
+        (name) => name && name.toLowerCase() === term.toLowerCase(),
+      ),
+    );
+    if (matching.length) break;
+  }
+  if (matching.length !== 1)
+    return {
+      text: matching.length
+        ? zh
+          ? "这个名称对应多个往来地址。请用其中一个完整地址提问。"
+          : "That name matches multiple addresses. Ask with one full wallet address."
+        : zh
+          ? "已载入的往来里找不到这个联系人。可以用完整地址、已核对的 ENS 名称或本机备注名提问。"
+          : "I couldn't match that contact in the loaded payments. Use the full address, its verified ENS name or your private label.",
+      hashes: [],
+      pending: "",
+    };
+  const address = matching[0].address;
+  const masked = input.replace(target, () => target.slice(term.length));
+  const units = [...requestedSymbols(masked, rows)].join(" ");
+  const query =
+    (direction === "received"
+      ? "How much money did I receive? "
+      : "How much did I spend? ") + units;
+  const scoped = rows.filter((row) => paymentParty(row) === address);
+  const result = journalAnswer(query, scoped, lang, nameFor);
+  const name = nameFor(address);
+  if (/how many|(?:多少|几)\s*[笔次]/i.test(input)) {
+    const n = result.hashes.length;
+    const denom = units ? " " + units : "";
+    result.text = zh
+      ? "选定时段与 " +
+        name +
+        " 有 " +
+        n +
+        " 笔" +
+        denom +
+        (direction === "received" ? " 收款。" : " 付款。")
+      : "The selected period includes " +
+        n +
+        denom +
+        (n === 1 ? " payment " : " payments ") +
+        (direction === "received" ? "from " : "to ") +
+        name +
+        ".";
+  } else
+    result.text =
+      (zh ? "与 " + name + " 的往来。" : "Payments with " + name + ". ") +
+      result.text;
+  return result;
+}
+function journalAnswer(input, rows, lang, nameFor) {
   const zh = lang === "zh",
     t = (en, cn) => (zh ? cn : en);
   const answer = (text, evidence = [], pending = null) => ({
@@ -230,6 +364,14 @@ export function answerQuestion(input, rows, lang) {
         "可以查总收款、工作收入、报销、支出、网络费、兑换和待核对来款。你想查哪一项？",
       ),
     );
+  const inScope = (asset) => {
+    if (!symbols.size) return true;
+    const base = asset.symbol.split(" · ")[0].toUpperCase();
+    return (
+      symbols.has(base) &&
+      (!canonicalSymbols.has(base) || asset.symbol === base)
+    );
+  };
   let ref;
   if (amountSpecified) {
     try {
@@ -284,6 +426,68 @@ export function answerQuestion(input, rows, lang) {
         exchanges,
       );
     }
+  }
+  if (label === "similar") {
+    const pairs = similarDeposits(rows).filter(
+      ({ actual, other }) =>
+        (!symbols.size || symbols.has("USDC")) &&
+        (!ref ||
+          (ref.symbol === "USDC" &&
+            ref.n === actual.incoming[0].amount &&
+            (withinReference(actual, ref) || withinReference(other, ref)))),
+    );
+    if (!pairs.length)
+      return answer(
+        t(
+          "These entries contain no matching pair of lookalike USDC deposits.",
+          "已载入的记录中，没有找到符合条件的相似 USDC 来款。",
+        ),
+      );
+    const actual = [
+      ...new Map(pairs.map((p) => [p.actual.raw.hash, p.actual])).values(),
+    ];
+    const net = actual.reduce((sum, e) => sum + e.incoming[0].amount, 0n);
+    const receipts = [
+      ...new Map(
+        pairs.flatMap((p) => [p.actual, p.other]).map((e) => [e.raw.hash, e]),
+      ).values(),
+    ];
+    const sum = quantity(net, 6, 6);
+    return answer(
+      t(
+        "The matching USDC receipts add up to " +
+          sum +
+          " USDC. The other receipts show a different token contract. Their USDC contribution is zero.",
+        "这些相似记录中，USDC 合约确认到账 " +
+          sum +
+          " USDC。其余回执记录的是另一种代币，计入 USDC 的金额为 0。",
+      ),
+      receipts,
+    );
+  }
+  if (label === "repeat") {
+    const paid = ref
+      ? paymentsMatching(ref, rows, "received")
+      : rows.filter((e) => e.kind === "received" && e.incoming.some(inScope));
+    const groups = paymentGroups(paid).filter((g) => g.received.length > 1);
+    if (!groups.length)
+      return answer(
+        t(
+          "Each identifiable sender appears at most once in the selected incoming payments.",
+          "所选收款里，没有找到重复付款的同一地址。",
+        ),
+      );
+    return answer(
+      groups
+        .map((g) =>
+          t(
+            nameFor(g.address) + " sent " + g.received.length + " payments.",
+            nameFor(g.address) + " 转来 " + g.received.length + " 笔款。",
+          ),
+        )
+        .join(zh ? "" : " "),
+      groups.flatMap((g) => g.received),
+    );
   }
   if (
     amountSpecified &&
@@ -432,14 +636,6 @@ export function answerQuestion(input, rows, lang) {
   const spent = label === "spent",
     received = label === "received",
     cashFlow = spent || received;
-  const inScope = (asset) => {
-    if (!symbols.size) return true;
-    const base = asset.symbol.split(" · ")[0].toUpperCase();
-    return (
-      symbols.has(base) &&
-      (!canonicalSymbols.has(base) || asset.symbol === base)
-    );
-  };
   const amounts = [];
   for (const p of cashFlow ? totals.amounts : totals.parts.values()) {
     if (!inScope(p)) continue;

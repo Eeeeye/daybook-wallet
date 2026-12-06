@@ -1214,3 +1214,240 @@ footer a + a {
 #ask-progress:empty {
   display: none;
 }
+
+.case-links,
+.receipt-actions,
+.activity-actions,
+.compare-actions,
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 19px;
+}
+.case-links .inline-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.case-links .inline-link:hover {
+  text-decoration: underline;
+}
+.compare-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+.compare-footer time {
+  font-variant-numeric: tabular-nums;
+}
+.activity-actions {
+  margin: -6px 0 8px;
+}
+.activity-actions #open-match {
+  margin: 0;
+}
+.ledger-insights {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.insight-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  padding: 12px 16px;
+  min-height: 48px;
+  color: var(--ink);
+  background: transparent;
+}
+.insight-row + .insight-row {
+  border-top: 1px solid var(--line);
+}
+.insight-row:hover {
+  background: var(--soft);
+}
+.insight-row:focus-visible {
+  outline-offset: -3px;
+}
+.insight-copy {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.insight-copy strong {
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.38;
+}
+.insight-copy small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.chevron {
+  color: var(--action);
+  font-size: 23px;
+  font-weight: 500;
+}
+.history-actions {
+  margin-top: 17px;
+}
+.history-actions p {
+  flex-basis: 100%;
+  line-height: 1.45;
+}
+#activity-inspector {
+  width: 500px;
+}
+#activity-inspector[data-screen="pair"] {
+  width: 760px;
+}
+#inspector-title {
+  overflow-wrap: anywhere;
+}
+#inspector-title:focus {
+  outline: none;
+}
+#inspector-body .status:empty {
+  display: none;
+}
+#inspector-body > .fine,
+.inspector-intro {
+  margin: 4px 0 13px;
+}
+.inspector-intro {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.inspector-facts {
+  margin: 8px 0 12px;
+  display: grid;
+  gap: 7px;
+}
+.inspector-facts > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 0.7fr) minmax(0, 1.4fr);
+  gap: 9px;
+  align-items: baseline;
+  font-size: 14px;
+}
+.inspector-facts dt {
+  color: var(--muted);
+}
+.inspector-facts dd {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.address-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  user-select: all;
+}
+.alias-form,
+.history-scope,
+.compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.alias-form {
+  align-items: flex-end;
+  margin: 12px 0;
+}
+.alias-form .field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.history-scope {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin: 15px 0 9px;
+}
+.history-scope h3,
+.compare-head h3 {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.history-scope select {
+  max-width: 65%;
+  padding: 5px 9px;
+  min-height: 44px;
+}
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.compare-receipt {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 13px 15px;
+  background: var(--soft);
+}
+.compare-receipt.official {
+  background: var(--active);
+}
+.compare-head {
+  align-items: flex-start;
+  flex-direction: column;
+  margin-bottom: 14px;
+  gap: 2px;
+}
+.compare-head strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.compare-receipt .inspector-facts {
+  gap: 10px;
+}
+.compare-receipt .inspector-facts > div {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+.compare-actions {
+  margin-top: 14px;
+}
+.compare-actions a {
+  font-size: 14px;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-underline-offset: 2px;
+}
+@media (max-width: 560px) {
+  .compare-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .compare-head {
+    flex-direction: row;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .compare-receipt {
+    padding: 11px 13px;
+  }
+  .compare-receipt .inspector-facts > div {
+    grid-template-columns: 82px minmax(0, 1fr);
+  }
+  #activity-inspector .sheet {
+    padding: 16px;
+  }
+  .insight-row {
+    padding: 11px 12px;
+  }
+}

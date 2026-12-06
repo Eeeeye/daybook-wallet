@@ -26,8 +26,8 @@
       content="Open a wallet statement, follow the evidence, and see which deposits count as income."
     />
     <title>Daybook — Wallet journal</title>
-    <link rel="stylesheet" href="./assets/app-9f666616cf0b.css" />
-    <script defer src="./assets/app-254848147253.js"></script>
+    <link rel="stylesheet" href="./assets/app-d6f658b52a6e.css" />
+    <script defer src="./assets/app-976dc70981a8.js"></script>
   </head>
   <body>
     <a class="skip" href="#activity" data-t="skip">Skip to activity</a>
@@ -50,9 +50,25 @@
         <div>
           <h1 data-t="title">Wallet journal</h1>
           <p id="scope" class="muted"></p>
-          <button id="example-mainnet" type="button" class="inline-link">
-            <span data-t="tryreal">Explore a real Uniswap trade</span> ↗
-          </button>
+          <div class="case-links">
+            <a
+              id="compare-example"
+              class="inline-link"
+              href="?lang=en&amp;view=deposits"
+              data-t="opencompare"
+              >Compare two real deposits</a
+            >
+            <button id="example-mainnet" type="button" class="inline-link">
+              <span data-t="tryreal">Explore a real Uniswap trade</span>
+              ↗</button
+            ><a
+              id="case-wallet"
+              class="inline-link"
+              hidden
+              data-t="openfullwallet"
+              >Open the live wallet</a
+            >
+          </div>
         </div>
         <div class="workspace-controls">
           <label class="select-label"
@@ -94,6 +110,7 @@
           ></button>
         </div>
       </section>
+      <div id="ledger-insights" class="ledger-insights" hidden></div>
       <details class="summary-note" id="statement-note">
         <summary data-t="insummary">Statement summary &amp; questions</summary>
         <p id="summary-text"></p>
@@ -143,14 +160,23 @@
             <h2 id="activity-title" data-t="activity">Activity</h2>
             <span id="entry-count" class="muted"></span>
           </div>
-          <button
-            type="button"
-            class="inline-link"
-            id="open-match"
-            data-t="matchreference"
-          >
-            Find a payment from a receipt
-          </button>
+          <div class="activity-actions">
+            <button
+              type="button"
+              class="inline-link"
+              id="open-parties"
+              data-t="parties"
+            >
+              View by address</button
+            ><button
+              type="button"
+              class="inline-link"
+              id="open-match"
+              data-t="matchreference"
+            >
+              Find a payment from a receipt
+            </button>
+          </div>
           <div class="filters">
             <div class="tabs" role="group" aria-label="Filter">
               <button data-filter="all" aria-pressed="true">All</button
@@ -170,6 +196,20 @@
             /></label>
           </div>
           <div id="rows"></div>
+          <div id="history-actions" class="history-actions" hidden>
+            <button type="button" id="load-older" class="action" data-t="older">
+              Load earlier activity
+            </button>
+            <button
+              type="button"
+              id="refresh-wallet"
+              class="inline-link"
+              data-t="refreshwallet"
+            >
+              Check for new activity
+            </button>
+            <p id="history-status" class="fine muted" role="status"></p>
+          </div>
         </section>
         <aside
           id="receipt"
@@ -202,6 +242,22 @@
         >
       </footer>
     </main>
+    <dialog id="activity-inspector" aria-labelledby="inspector-title">
+      <div class="sheet">
+        <div class="section-head">
+          <h2 id="inspector-title" tabindex="-1"></h2>
+          <button
+            type="button"
+            class="close"
+            id="close-inspector"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div id="inspector-body"></div>
+      </div>
+    </dialog>
     <dialog id="mobile-sheet" aria-label="Receipt">
       <div class="sheet-handle" aria-hidden="true"></div>
       <button

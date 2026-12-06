@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import real from "../src/mainnet.json" with { type: "json" };
+import deposits from "../src/deposits.json" with { type: "json" };
 import { testSite } from "./site.mjs";
 
 const site = await testSite(process.argv[2]);
@@ -77,6 +78,90 @@ try {
   const count = await clean.locator(".entry").count();
   assert.ok(count > 0 && count <= 6);
   console.log("PASS independent wallet history; visible month entries", count);
+
+  await clean.goto(site.url + "?lang=en&view=deposits");
+  await clean.locator("#ledger-insights button").click();
+  const inspector = clean.locator("#activity-inspector");
+  await inspector
+    .getByRole("button", { name: "Recheck both receipts on chain" })
+    .click();
+  await clean.waitForFunction(
+    () => !document.querySelector(".compare-actions button").disabled,
+    null,
+    { timeout: 45000 },
+  );
+  assert.match(
+    await inspector.locator("[role=status]").innerText(),
+    /11\.147528 USDC and 0 USDC/,
+  );
+  console.log("PASS fresh RPC verification of both archived deposits");
+  await clean.locator("#close-inspector").click();
+  await clean.locator("#case-wallet").click();
+  await completed(clean, 150000);
+  await clean.locator("#history-actions").waitFor({ timeout: 150000 });
+  assert.ok(clean.url().includes(deposits.wallet));
+  const storageState = () =>
+    clean.evaluate(() => {
+      const address = new URL(location.href).searchParams.get("view");
+      const wallet = JSON.parse(
+        localStorage.getItem("daybook.v1.imports"),
+      ).find((w) => w.id === address);
+      return {
+        hashes: wallet.records.map((r) => r.hash),
+        more: wallet.more,
+        partial: wallet.partial,
+      };
+    });
+  const first = await storageState();
+  assert.ok(first.hashes.length > 0 && first.hashes.length <= 6 && first.more);
+  async function runHistory(button) {
+    await clean.locator(button).click();
+    await clean.waitForFunction(
+      () => !document.querySelector("#refresh-wallet").disabled,
+      null,
+      { timeout: 180000 },
+    );
+    assert.ok(
+      !(await clean.locator("#history-status").getAttribute("class")).includes(
+        "error",
+      ),
+      await clean.locator("#history-status").innerText(),
+    );
+    return storageState();
+  }
+  let state = first;
+  for (let i = 0; i < 16 && (state.more || state.partial); i++) {
+    state = await runHistory("#load-older");
+  }
+  assert.equal(state.partial, false);
+  assert.equal(state.more, false);
+  assert.ok(state.hashes.length > first.hashes.length);
+  assert.equal(new Set(state.hashes).size, state.hashes.length);
+  assert.ok(deposits.records.every((r) => state.hashes.includes(r.hash)));
+  const refreshed = await runHistory("#refresh-wallet");
+  assert.equal(new Set(refreshed.hashes).size, refreshed.hashes.length);
+  assert.ok(state.hashes.every((h) => refreshed.hashes.includes(h)));
+  if (state.hashes.length === refreshed.hashes.length)
+    assert.equal(refreshed.more, false);
+  await clean.locator("#period").selectOption("2026-06");
+  assert.match(await clean.locator("#headline").innerText(), /535\.772156/);
+  assert.equal(await clean.locator("#ledger-insights button").count(), 2);
+  await clean.locator("#statement-note summary").click();
+  await clean.locator("#question").fill("Why do two deposits look the same?");
+  await clean.locator("#question-form button").click();
+  assert.match(
+    await clean.locator("#answer-text").innerText(),
+    /330\.911864 USDC/,
+  );
+  assert.equal(await clean.locator("#answer-sources button").count(), 4);
+  await clean.reload();
+  await clean.locator("#history-actions").waitFor();
+  assert.equal((await storageState()).hashes.length, refreshed.hashes.length);
+  console.log(
+    "PASS paging, refresh and persistence for public wallet",
+    state.hashes.length,
+    "receipts; June canonical USDC 535.772156, two lookalike pairs contribute 330.911864 USDC",
+  );
 } finally {
   await browser.close();
   await site.close();

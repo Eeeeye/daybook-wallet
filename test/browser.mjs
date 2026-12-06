@@ -139,6 +139,95 @@ try {
     );
     await shot(page, "real-" + width);
     if (width < 721) await page.locator("#close-receipt").click();
+    await page.locator("#compare-example").click();
+    await page.locator("#ledger-insights button").first().waitFor();
+    assert.equal(await rows.count(), 2);
+    assert.match(await page.locator("#headline").innerText(), /11\.147528/);
+    assert.equal(
+      await rows
+        .filter({ hasText: lang === "zh" ? "USDC 到账 0" : "0 USDC received" })
+        .count(),
+      1,
+    );
+    const details = page.locator("#activity-inspector");
+    await page.locator("#ledger-insights button").click();
+    assert.equal(await details.locator(".compare-receipt").count(), 2);
+    assert.match(
+      await details.locator(".compare-head").first().innerText(),
+      /\+11\.147528 USDC/,
+    );
+    assert.match(
+      await details.locator(".compare-head").last().innerText(),
+      /0 USDC/,
+    );
+    assert.match(await details.locator(".inspector-intro").innerText(), /24/);
+    assert.ok(
+      await details.evaluate((el) => el.clientWidth >= el.scrollWidth - 1),
+      "comparison overflows at " + width,
+    );
+    if (out)
+      await page.screenshot({
+        path: path.join(out, "compare-" + width + ".png"),
+      });
+    await details
+      .locator(".compare-receipt")
+      .first()
+      .getByRole("button")
+      .click();
+    const sender = "0x5009e9b9058f9a7aad42d01ffe3d8e94788fb01e";
+    await page.locator("[data-party-history]").click();
+    assert.match(await details.innerText(), new RegExp(sender));
+    const label = lang === "en" ? "June payer" : "六月来款人";
+    await details.locator(".alias-form input").fill(label);
+    await details.locator(".alias-form button").click();
+    assert.equal(await page.locator("#inspector-title").innerText(), label);
+    await page.keyboard.press("Escape");
+    if (width < 721) await page.locator("#close-receipt").click();
+    assert.equal(await rows.filter({ hasText: label }).count(), 1);
+    await page.reload();
+    await rows.first().waitFor();
+    assert.equal(await rows.filter({ hasText: label }).count(), 1);
+    await page.locator("#open-parties").click();
+    assert.equal(await details.locator(".insight-row").count(), 2);
+    await details.getByRole("button", { name: new RegExp(label) }).click();
+    assert.match(await details.innerText(), new RegExp(sender));
+    await page.locator("#close-inspector").click();
+    await page.locator("#statement-note summary").click();
+    await page.locator("#sample-question").click();
+    assert.equal(await page.locator("#answer-sources button").count(), 2);
+    assert.match(
+      await page.locator("#answer-text").innerText(),
+      /11\.147528 USDC/,
+    );
+    await page
+      .locator("#question")
+      .fill(
+        lang === "en"
+          ? "How much USDC did " + label + " send me?"
+          : label + "给我转了多少 USDC？",
+      );
+    await page.locator("#question-form button").click();
+    assert.equal(await page.locator("#answer-sources button").count(), 1);
+    assert.equal(
+      await page.locator("#answer-sources button").getAttribute("data-source"),
+      "0x3d1cc1d78121a8bc54f1cbc803cb1c8a7cb923631571e6bf71ca5ce5063696e7",
+    );
+    assert.match(
+      await page.locator("#answer-text").innerText(),
+      /11\.147528 USDC/,
+    );
+    assert.match(
+      await page.locator("#answer-text").innerText(),
+      new RegExp(label),
+    );
+    await page.locator("#search").fill(label);
+    assert.equal(await rows.count(), 1);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      "ledger overflows at " + width,
+    );
     await page.locator("#language").click();
     assert.equal(
       await page.locator("html").getAttribute("lang"),
@@ -150,7 +239,7 @@ try {
       width,
       lang,
       scheme,
-      "receipt, signature, review, persistence, search, validation, mainnet and layout",
+      "receipt, signature, review, mainnet, same-amount comparison, address labels, evidence links and layout",
     );
     await page.close();
   }

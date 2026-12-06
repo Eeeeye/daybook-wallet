@@ -1,4 +1,5 @@
 import { getAddress } from "ethers";
+import { nextHistoryPage } from "./history.mjs";
 import { lower, networks, validHash, topic } from "./ledger.mjs";
 
 const addr = (v) => lower(typeof v === "string" ? v : v?.hash);
@@ -58,6 +59,9 @@ export function compact(chain, tx, logs, tokenRows, traces) {
     chain: Number(chain),
     hash,
     block,
+    ...(validHash(tx.block_hash)
+      ? { blockHash: tx.block_hash.toLowerCase() }
+      : {}),
     time: tx.timestamp,
     ok: tx.status === "ok",
     from: addr(tx.from),
@@ -164,6 +168,8 @@ export function rpcLogs(receipt, tx) {
   if (
     receipt?.transactionHash?.toLowerCase() !== tx.hash.toLowerCase() ||
     Number(receipt.blockNumber) !== Number(tx.block_number) ||
+    (tx.block_hash &&
+      receipt.blockHash?.toLowerCase() !== tx.block_hash.toLowerCase()) ||
     Number(receipt.status) !== (tx.status === "ok" ? 1 : 0) ||
     !Array.isArray(receipt.logs)
   )
@@ -223,6 +229,53 @@ async function receiptLogs(chain, tx, base, url, signal) {
     }
   }
   return pages(base, url + "/logs", signal, 12);
+}
+
+// Read only transfers emitted by the registered USDC contract in this exact receipt.
+export async function liveUsdcChange(raw, wallet, signal) {
+  const network = networks[raw.chain],
+    owner = lower(wallet);
+  if (!network || !owner) throw Error("address");
+  for (const node of network.rpc) {
+    try {
+      const receipt = await transactionRpc(
+        node,
+        "eth_getTransactionReceipt",
+        raw.hash,
+        signal,
+      );
+      if (raw.blockHash && raw.blockHash !== receipt.blockHash)
+        throw Error("inconsistent");
+      const logs = rpcLogs(receipt, {
+        hash: raw.hash,
+        block_number: raw.block,
+        status: raw.ok ? "ok" : "error",
+      });
+      let net = 0n;
+      for (const log of logs) {
+        if (
+          lower(log.address) !== network.usdc ||
+          log.topics[0] !== topic.transfer ||
+          log.topics.length !== 3
+        )
+          continue;
+        if (
+          ![log.topics[1], log.topics[2], log.data].every((x) =>
+            /^0x[0-9a-f]{64}$/i.test(x),
+          )
+        )
+          throw Error("inconsistent");
+        if (lower("0x" + log.topics[1].slice(-40)) === owner)
+          net -= BigInt(log.data);
+        if (lower("0x" + log.topics[2].slice(-40)) === owner)
+          net += BigInt(log.data);
+      }
+      return net;
+    } catch (error) {
+      if (signal?.aborted || error.message === "inconsistent") throw error;
+    }
+  }
+  throw Error("network");
 }
 export function legacyTraces(data) {
   if (
@@ -344,35 +397,16 @@ async function nativeTraces(chain, tx, base, signal) {
     signal,
   ).catch(() => null);
 }
-export async function recentHashes(chain, wallet, signal) {
+export async function recentHashes(chain, wallet, signal, options = {}) {
   const address = getAddress(wallet),
     base = networks[chain].api + "/addresses/" + address;
-  // The two indexes cover direct transactions and transfers sent by contracts.
-  const answers = await Promise.allSettled([
-    json(base + "/transactions", signal),
-    json(base + "/token-transfers", signal),
-  ]);
-  const rows = answers.filter(
-    (r) => r.status === "fulfilled" && Array.isArray(r.value.items),
+  return nextHistoryPage(
+    (source, cursor) => {
+      const url = new URL(base + "/" + source);
+      if (cursor) url.search = new URLSearchParams(cursor);
+      return json(url, signal);
+    },
+    { ...options, signal },
   );
-  if (!rows.length) throw Error("network");
-  const byHash = new Map();
-  for (const page of rows)
-    for (const x of page.value.items) {
-      const h = x.transaction_hash || x.hash;
-      if (validHash(h) && x.block_number)
-        byHash.set(h.toLowerCase(), {
-          hash: h.toLowerCase(),
-          time: Date.parse(x.timestamp) || 0,
-          block: Number(x.block_number),
-        });
-    }
-  return {
-    hashes: [...byHash.values()]
-      .sort((a, b) => b.block - a.block || b.time - a.time)
-      .slice(0, 6)
-      .map((x) => x.hash),
-    partial: rows.length < 2,
-  };
 }
 export { ensIdentity, issuerEndpoint } from "./ens.mjs";

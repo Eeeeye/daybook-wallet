@@ -4,6 +4,8 @@ Daybook turns public wallet activity into a personal statement. Open a transacti
 
 [Try Daybook in English](https://eeeeye.github.io/daybook-wallet/?lang=en) · [中文试玩](https://eeeeye.github.io/daybook-wallet/?lang=zh) · [Watch the walkthrough](https://eeeeye.github.io/daybook-wallet/watch.html)
 
+On June 22 a public Ethereum wallet received two transfers 24 seconds apart. Both showed 11.147528 and both senders shortened to `0x5009…b01e`. Daybook shows the two full addresses, checks the issuing contracts and attributes exactly 11.147528 USDC to the wallet. Open the comparison to inspect the receipts or verify both against a live node. [Compare the deposits](https://eeeeye.github.io/daybook-wallet/?lang=en&view=deposits) · [查看中文实账](https://eeeeye.github.io/daybook-wallet/?lang=zh&view=deposits)
+
 ## Take it for a spin
 
 1. In **Example wallet**, open the 1,240 USDC Aster Studio receipt. Its signed payment advice lists 1,100 USDC for work and 140 for travel. Open the signature check and edit the memo to see what happens.
@@ -16,7 +18,7 @@ Daybook turns public wallet activity into a personal statement. Open a transacti
 
 The reconciliation assistant is deterministic. Its inputs are public movements, authenticated pool addresses and payer signatures. An ordinary transfer carries an amount, an asset and addresses. Working income or reimbursement requires additional evidence. A personal note records the user's own interpretation.
 
-The question box uses a small bilingual example-based classifier in the browser to select an accounting query. It retrieves matching entries and calculates the answer from their evidence. Ask how much USDC came in to see token-specific receipts, or ask about work income to see payments with that purpose recorded. An exact amount and currency can narrow the question to one receipt. Multiple matches are presented for review. The user's question stays in the browser. [Question model and accounting tools](src/questions.mjs)
+The question box uses a small bilingual example-based classifier in the browser to select an accounting query. It retrieves matching entries and calculates the answer from their evidence. Ask how much USDC came in or which receipts establish work income. Save a private address label, then ask “How much USDC did June payer send me?” to see that address's total and source receipts in the selected period. A shared label or shortened address needs a full address to distinguish the senders. An exact amount and currency can also narrow a question to one receipt. The user's question stays in the browser. [Question model and accounting tools](src/questions.mjs)
 
 - **Movements.** The reader reconciles ERC-20 events, WETH wrap/unwrap events and native ETH transfers from the selected wallet's perspective. Amounts use integer arithmetic throughout. Gas is separate. Complex or incomplete activity is displayed with the evidence available. Marking a transfer between your own wallets excludes it from both payment totals.
 - **ENS.** Daybook calls the ENS DAO Universal Resolver at a pinned block on the selected chain. Opening a name reads its address record. Naming an address checks the primary name against its forward record. The assistant can follow an issuer's ENSIP-26 `agent-endpoint[web]` record to a receipt directory. [ENS Universal Resolver](https://docs.ens.domains/resolvers/universal/) · [ENSIP-26 agent text records](https://docs.ens.domains/ensip/26/)
@@ -27,7 +29,9 @@ The question box uses a small bilingual example-based classifier in the browser 
 
 The six-entry example, the two payers and their receipts are fictional. Their signatures are checked in the browser. The real-trade workspace contains a public Ethereum receipt and supports live refresh. The ENS lookup is live. The project's example issuers have no on-chain registration. Real issuer discovery supports a single-token ERC-20 payment with one sending address and a compatible directory published by that payer. A forward-confirmed ENS name identifies the address that currently controls the record. Payment purpose needs separate evidence.
 
-Wallet import reads up to six recent transactions returned by the address transaction and token-transfer indexes. A public wallet or transaction link opens from fresh browser storage and shows only its public chain data. Local notes and recovered documents stay in this browser. Public RPC and Blockscout are used for live reads. A user-initiated issuer search sends the public transaction hash to the service advertised by the payer. Summary totals cover loaded entries, in their own units. Native-only internal transfers may fall outside the two address indexes. Some off-chain ENS resolvers require CCIP Read and may be unavailable.
+Wallet import reads direct transactions, ERC-20 transfers and internal ETH transfers in batches of six distinct transactions. Load earlier activity to extend the statement or refresh to pick up new records. Each hash counts once. An unavailable index or receipt is marked for retry. Summary totals cover the loaded entries in each currency. The address view groups single-counterparty payments by their full address. Private labels, notes and recovered documents stay in this browser. A public wallet or transaction link opens from fresh browser storage with its public chain data.
+
+Public RPC and Blockscout are used for live reads. A user-initiated issuer search sends the public transaction hash to the service advertised by the payer. Some off-chain ENS resolvers require CCIP Read and may be unavailable.
 
 ## Run and verify
 
@@ -42,6 +46,6 @@ pnpm run test:live
 python3 -m http.server 4173 --directory docs
 ```
 
-Open `http://localhost:4173/`. The browser suite exercises English and Chinese, light and dark appearance, and narrow and wide layouts. The live suite checks ENS, a real swap, a new browser opening a shared link, and a public wallet history. Both browser suites accept a site URL as their last argument. Set `CHROME_PATH` to use another Chromium executable. The generated site in `docs/` is self-contained for the sample and archived trade. Live lookups need network access.
+Open `http://localhost:4173/`. The browser suite exercises English and Chinese, light and dark appearance, and narrow and wide layouts. The live suite checks ENS, a real swap, both USDC comparison receipts, a shared link in a fresh browser, and public wallet history. Both browser suites accept a site URL as their last argument. Set `CHROME_PATH` to use another Chromium executable. The generated site in `docs/` is self-contained for the example wallet and archived receipts. Live lookups need network access.
 
 Daybook is a new project for Agentic Markets. It reads public data without connecting a wallet. [MIT license](LICENSE)
