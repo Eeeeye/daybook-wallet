@@ -4,14 +4,14 @@ Daybook turns public wallet activity into a personal statement. Open a transacti
 
 [Try Daybook in English](https://eeeeye.github.io/daybook-wallet/?lang=en) · [中文试玩](https://eeeeye.github.io/daybook-wallet/?lang=zh) · [Watch the walkthrough](https://eeeeye.github.io/daybook-wallet/watch.html)
 
-On June 22 a public Ethereum wallet received two transfers 24 seconds apart. Both showed 11.147528 and both senders shortened to `0x5009…b01e`. Daybook shows the two full addresses, checks the issuing contracts and attributes exactly 11.147528 USDC to the wallet. Open the comparison to inspect the receipts or verify both against a live node. [Compare the deposits](https://eeeeye.github.io/daybook-wallet/?lang=en&view=deposits) · [查看中文实账](https://eeeeye.github.io/daybook-wallet/?lang=zh&view=deposits)
+On June 22 a public Ethereum wallet received two transfers 24 seconds apart. Both showed 11.147528 and both senders shortened to `0x5009…b01e`. Daybook shows the two full addresses, checks the issuing contracts and attributes exactly 11.147528 USDC to the wallet. Open the comparison to inspect the receipts or verify both against a live node. [Compare the deposits](https://eeeeye.github.io/daybook-wallet/?lang=en&view=deposits&compare=1) · [查看中文实账](https://eeeeye.github.io/daybook-wallet/?lang=zh&view=deposits&compare=1)
 
 ## Take it for a spin
 
 1. In **Example wallet**, open the 1,240 USDC Aster Studio receipt. Its signed payment advice lists 1,100 USDC for work and 140 for travel. Open the signature check and edit the memo to see what happens.
 2. Ask **“Was the 80 USDC my salary?”** in **Statement summary & questions**. The transaction initially proves only that money arrived. Choose **Find payment details**. A second sender's signed receipt identifies the 80 as train fare. The same answer updates, reimbursements rise to 220, and work income stays at 1,100. [Try the question](https://eeeeye.github.io/daybook-wallet/?lang=en&view=example&ask=deposit)
 3. Choose **Find a payment from a receipt** and try the train receipt. You can paste your own excerpt containing an exact token amount, plus a UTC date or hash. Daybook shows every match in the loaded entries and lets you decide which one to annotate.
-4. Open the real Ethereum trade and expand **Transaction evidence**. The wallet exchanged 0.25 ETH for 0.01713487 WBTC and paid 0.00930825 ETH in gas. Its incoming-payment total is zero. **Recheck on chain** reads it again from public services. [Open this trade in Daybook](https://eeeeye.github.io/daybook-wallet/?lang=en&view=real) · [Ethereum transaction](https://etherscan.io/tx/0x000007e1111cbd97f74cfc6eea2879a5b02020f26960ac06f4af0f9395372b64)
+4. Open the real Ethereum trade and click **Verify with the Uniswap factory**. Daybook calls the WBTC/WETH factory at block 12,992,661 and compares the returned pool to the contract that emitted the Swap event. The wallet exchanged 0.25 ETH for 0.01713487 WBTC and paid 0.00930825 ETH in gas. Its incoming-payment total is zero. [Open the factory check](https://eeeeye.github.io/daybook-wallet/?lang=en&view=real&proof=pool) · [Ethereum transaction](https://etherscan.io/tx/0x000007e1111cbd97f74cfc6eea2879a5b02020f26960ac06f4af0f9395372b64)
 5. Choose **Open wallet or transaction**. Try an Ethereum or Sepolia address, an ENS name, or a confirmed transaction hash. For an ENS-only check, enter the public ENS integration-test name `ur.integration-tests.eth` and click **Verify this ENS name**. You can open wallet history separately.
 
 ## How the journal reaches a decision
@@ -49,3 +49,9 @@ python3 -m http.server 4173 --directory docs
 Open `http://localhost:4173/`. The browser suite exercises English and Chinese, light and dark appearance, and narrow and wide layouts. The live suite checks ENS, a real swap, both USDC comparison receipts, a shared link in a fresh browser, and public wallet history. Both browser suites accept a site URL as their last argument. Set `CHROME_PATH` to use another Chromium executable. The generated site in `docs/` is self-contained for the example wallet and archived receipts. Live lookups need network access.
 
 Daybook is a new project for Agentic Markets. It reads public data without connecting a wallet. [MIT license](LICENSE)
+
+## How this project was built
+
+Wenye selected the everyday-wallet use case, set the requirement to build a fresh journal and asked for checks using real wallets. The product brief was to translate wallet history into understandable records and summaries and show what new evidence changes an assistant’s answer. OpenAI Codex assisted with implementation across the interface, journal, evidence readers and test suite (`src/`, `test/`, `build.mjs`), preparing public transaction fixtures, the demo script and screen recording. The running reconciliation assistant uses deterministic checks and a local question classifier.
+
+The short public product preview has a synthesized voice. The separate 2:43 screen recording and bilingual script are available for recording original human narration. The recorder saves the finished video to the speaker's computer. [Narration studio](https://eeeeye.github.io/daybook-wallet/narrate.html)

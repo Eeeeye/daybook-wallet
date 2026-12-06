@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex" />
+    <title>Daybook · 录制真人旁白</title>
+    <link rel="stylesheet" href="./assets/app-71c55a46a6f0.css" />
+    <script defer src="./assets/voice-95a07bd62a3f.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <nav class="shell bar" aria-label="Daybook">
+        <a class="brand" href="./"
+          ><i class="book" aria-hidden="true"></i>Daybook</a
+        ><a class="inline-link" href="./?lang=en&view=deposits&compare=1"
+          >打开真实账单 ↗</a
+        >
+      </nav>
+    </header>
+    <main class="shell voice-page">
+      <h1>给演示配上你的声音</h1>
+      <p class="muted">
+        画面已剪好。用电脑跟着提词读一遍，结束时就能下载带声音的视频。麦克风录音只保存在本机。
+      </p>
+      <div class="voice-layout">
+        <div>
+          <video
+            id="picture"
+            muted
+            playsinline
+            controls
+            preload="auto"
+            aria-label="2 分 43 秒的 Daybook 演示画面"
+          >
+            <source src="./media/judge-picture.mp4" type="video/mp4" />
+          </video>
+          <div class="voice-actions">
+            <button id="record-voice" type="button" class="primary" disabled>
+              开始录音并播放</button
+            ><button id="discard-voice" type="button" class="action" hidden>
+              取消本次录制</button
+            ><a href="./media/judge-picture.mp4" download>下载无声画面</a>
+          </div>
+          <p id="voice-status" class="muted" role="status">正在加载画面…</p>
+          <div id="voice-result" hidden>
+            <h2>试听这一次录音</h2>
+            <video
+              id="take-preview"
+              controls
+              playsinline
+              preload="metadata"
+              aria-label="试听自己的旁白"
+            ></video>
+            <a id="save-take" class="inline-link" download>下载配好音的视频</a>
+          </div>
+        </div>
+        <section class="voice-prompt" aria-labelledby="cue-title">
+          <div class="voice-cue-top">
+            <span id="cue-time"></span
+            ><label
+              >提词语言
+              <select id="voice-language">
+                <option value="en" selected>English</option>
+                <option value="zh">中文</option>
+              </select></label
+            >
+          </div>
+          <h2 id="cue-title"></h2>
+          <p id="cue-words" lang="en"></p>
+          <p id="cue-next" class="muted"></p>
+        </section>
+      </div>
+      <details class="voice-script">
+        <summary>查看全部讲稿</summary>
+        <ol id="script-list"></ol>
+      </details>
+    </main>
+  </body>
+</html>

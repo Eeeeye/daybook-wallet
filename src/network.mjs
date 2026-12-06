@@ -1,4 +1,4 @@
-import { getAddress } from "ethers";
+import { getAddress, Interface } from "ethers";
 import { nextHistoryPage } from "./history.mjs";
 import { lower, networks, validHash, topic } from "./ledger.mjs";
 
@@ -196,7 +196,7 @@ export function rpcLogs(receipt, tx) {
     };
   });
 }
-async function transactionRpc(node, method, hash, signal) {
+async function nodeRpc(node, method, params, signal) {
   const limit = AbortSignal.timeout(6500);
   const res = await fetch(node, {
     method: "POST",
@@ -204,7 +204,7 @@ async function transactionRpc(node, method, hash, signal) {
     credentials: "omit",
     referrerPolicy: "no-referrer",
     signal: signal ? AbortSignal.any([signal, limit]) : limit,
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [hash] }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   if (!res.ok) throw Error("network");
   const data = await res.json();
@@ -215,12 +215,7 @@ async function receiptLogs(chain, tx, base, url, signal) {
   for (const node of networks[chain].rpc) {
     try {
       return rpcLogs(
-        await transactionRpc(
-          node,
-          "eth_getTransactionReceipt",
-          tx.hash,
-          signal,
-        ),
+        await nodeRpc(node, "eth_getTransactionReceipt", [tx.hash], signal),
         tx,
       );
     } catch (e) {
@@ -238,10 +233,10 @@ export async function liveUsdcChange(raw, wallet, signal) {
   if (!network || !owner) throw Error("address");
   for (const node of network.rpc) {
     try {
-      const receipt = await transactionRpc(
+      const receipt = await nodeRpc(
         node,
         "eth_getTransactionReceipt",
-        raw.hash,
+        [raw.hash],
         signal,
       );
       if (raw.blockHash && raw.blockHash !== receipt.blockHash)
@@ -271,6 +266,75 @@ export async function liveUsdcChange(raw, wallet, signal) {
           net += BigInt(log.data);
       }
       return net;
+    } catch (error) {
+      if (signal?.aborted || error.message === "inconsistent") throw error;
+    }
+  }
+  throw Error("network");
+}
+const poolFactories = new Interface([
+  "function getPair(address,address) view returns (address)",
+  "function getPool(address,address,uint24) view returns (address)",
+]);
+
+// Query the factory at the swap's actual block. The receipt also has to contain
+// the Swap event from the returned address, on that same canonical block.
+export async function verifyPoolAtTrade(raw, pool, signal, read = nodeRpc) {
+  const network = networks[raw.chain];
+  if (!network || ![2, 3].includes(pool.version) || !validHash(raw.hash))
+    throw Error("inconsistent");
+  const v3 = pool.version === 3;
+  const method = v3 ? "getPool" : "getPair";
+  const factory = v3 ? network.v3 : network.v2;
+  const args = v3 ? [...pool.tokens, pool.fee] : pool.tokens;
+  const call = {
+    to: factory,
+    data: poolFactories.encodeFunctionData(method, args),
+  };
+  const blockTag = "0x" + raw.block.toString(16);
+  for (const node of network.rpc) {
+    try {
+      const [chainId, receipt] = await Promise.all([
+        read(node, "eth_chainId", [], signal),
+        read(node, "eth_getTransactionReceipt", [raw.hash], signal),
+      ]);
+      if (
+        Number(BigInt(chainId)) !== raw.chain ||
+        !validHash(receipt?.blockHash)
+      )
+        throw Error("inconsistent");
+      const logs = rpcLogs(receipt, {
+        hash: raw.hash,
+        block_number: raw.block,
+        block_hash: raw.blockHash,
+        status: "ok",
+      });
+      if (
+        !logs.some(
+          (log) =>
+            lower(log.address) === pool.pool &&
+            log.topics[0] === (v3 ? topic.v3 : topic.v2),
+        )
+      )
+        throw Error("inconsistent");
+      const [result, header] = await Promise.all([
+        read(node, "eth_call", [call, blockTag], signal),
+        read(node, "eth_getBlockByNumber", [blockTag, false], signal),
+      ]);
+      const [found] = poolFactories.decodeFunctionResult(method, result);
+      if (
+        header?.hash !== receipt.blockHash ||
+        Number(header.number) !== raw.block ||
+        lower(found) !== pool.pool
+      )
+        throw Error("inconsistent");
+      return {
+        pool: lower(found),
+        factory,
+        block: raw.block,
+        blockHash: receipt.blockHash,
+        method,
+      };
     } catch (error) {
       if (signal?.aborted || error.message === "inconsistent") throw error;
     }
@@ -384,7 +448,7 @@ async function nativeTraces(chain, tx, base, signal) {
   for (const node of [...networks[chain].rpc].reverse()) {
     try {
       return rpcTraces(
-        await transactionRpc(node, "trace_transaction", hash, signal),
+        await nodeRpc(node, "trace_transaction", [hash], signal),
         tx,
       );
     } catch (e) {

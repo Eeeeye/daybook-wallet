@@ -48,6 +48,15 @@ try {
   const share = page.url();
   assert.ok(share.includes(real.hash));
   await page.locator("#chain-proof summary").click();
+  await page.locator("[data-factory]").first().click();
+  const factory = page.locator(".factory-check .status").first();
+  await factory.locator("a").first().waitFor({ timeout: 45000 });
+  assert.match(await factory.innerText(), /12992661/);
+  assert.equal(
+    await factory.locator("a").last().getAttribute("href"),
+    "https://etherscan.io/address/0x4585fe77225b41b697c938b018e2ac67ac5a20c0",
+  );
+  console.log("PASS live historical getPool and matching Swap log");
   await page.locator("[data-recheck]").click();
   await page.waitForFunction(
     () => !document.querySelector("[data-recheck]").disabled,

@@ -23,6 +23,107 @@
     -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, "Helvetica Neue",
     "PingFang SC", sans-serif;
 }
+.factory-check .status {
+  overflow-wrap: anywhere;
+}
+.voice-page {
+  padding-block: clamp(28px, 5vw, 65px) 70px;
+}
+.voice-page > h1 {
+  font-size: clamp(30px, 4vw, 50px);
+  margin: 0;
+  letter-spacing: -0.04em;
+}
+.voice-page > .muted {
+  max-width: 65ch;
+  margin: 8px 0 28px;
+}
+.voice-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 25px;
+  align-items: start;
+}
+.voice-page video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8/5;
+  background: #121b17;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.voice-actions,
+.voice-cue-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.voice-actions {
+  margin-top: 16px;
+}
+.voice-actions a,
+.voice-cue-top,
+#voice-status,
+#cue-next {
+  font-size: 14px;
+}
+.voice-prompt {
+  padding: clamp(16px, 2.5vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+}
+.voice-cue-top {
+  justify-content: space-between;
+  color: var(--muted);
+}
+.voice-cue-top span {
+  font-variant-numeric: tabular-nums;
+}
+.voice-cue-top select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  padding: 5px;
+}
+#cue-title {
+  margin: 18px 0 8px;
+  font-size: 23px;
+}
+#cue-words {
+  font-size: clamp(19px, 1.7vw, 24px);
+  line-height: 1.5;
+  margin: 0;
+}
+#cue-next {
+  margin-bottom: 0;
+}
+#voice-result a {
+  display: inline-block;
+  margin-block: 12px;
+}
+.voice-script {
+  margin-top: 30px;
+  border-top: 1px solid var(--line);
+  padding-block: 18px;
+}
+.voice-script li {
+  margin-bottom: 12px;
+  max-width: 78ch;
+}
+.voice-page [hidden] {
+  display: none;
+}
+@media (max-width: 760px) {
+  .voice-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .voice-page > .muted {
+    margin-bottom: 18px;
+  }
+}
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #121714;

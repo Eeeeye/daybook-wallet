@@ -269,6 +269,27 @@ export const messages = {
   cancel: ["Close", "关闭"],
 };
 export const extra = {
+  checkfactory: [
+    "Verify with the Uniswap factory",
+    "向 Uniswap 工厂核对交易池",
+  ],
+  readingfactory: [
+    "Reading the factory at the trade’s block…",
+    "正在读取成交区块的工厂合约记录…",
+  ],
+  poolconfirmed: [
+    "The factory returned the same pool that emitted the swap at block",
+    "工厂返回的交易池与该区块回执中的成交池一致",
+  ],
+  factory: ["Factory contract", "工厂合约"],
+  poolmismatch: [
+    "The factory and receipt could not be reconciled.",
+    "工厂返回值与回执不一致。",
+  ],
+  factoryoffline: [
+    "Historical data is unavailable from the current nodes. Try again.",
+    "公开节点暂未返回这个历史区块的数据，可再试一次。",
+  ],
   depositcase: ["Two real deposits", "两笔真实来款"],
   othercoin: ["Different token · 0 USDC received", "另一种代币 · USDC 到账 0"],
   othercredit: [

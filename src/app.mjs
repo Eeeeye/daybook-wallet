@@ -18,7 +18,7 @@ import {
 } from "./ledger.mjs";
 import { checkAdvice } from "./advice.mjs";
 import { categories, journalRows, noteKey, statement } from "./statement.mjs";
-import { ensIdentity, loadTransaction } from "./network.mjs";
+import { ensIdentity, loadTransaction, verifyPoolAtTrade } from "./network.mjs";
 import { readWalletPage } from "./wallet.mjs";
 import { investigate } from "./reader.mjs";
 import { matchReference } from "./match.mjs";
@@ -882,6 +882,14 @@ function receipt() {
         (pool.fee !== null ? " · " + pool.fee / 10000 + "%" : ""),
     );
   h += line(tr("rawlogs"), String(r.logs.length)) + "</dl>";
+  if (!workspace.example && e.kind === "swap")
+    for (const pool of e.pools)
+      h +=
+        '<div class="factory-check"><button type="button" class="action" data-factory="' +
+        esc(pool.pool) +
+        '">' +
+        tr("checkfactory") +
+        '</button><p class="status" role="status"></p></div>';
   if (!workspace.example)
     h +=
       '<p class="proofline">' +
@@ -1270,6 +1278,36 @@ $("receipt").addEventListener("submit", (ev) => {
 $("receipt").addEventListener("click", async (ev) => {
   const b = ev.target.closest("button");
   if (!b || !focused) return;
+  if (b.dataset.factory) {
+    const entry = focused,
+      pool = entry.pools.find((p) => p.pool === b.dataset.factory);
+    if (!pool) return;
+    const output = b.nextElementSibling;
+    b.disabled = true;
+    output.textContent = tr("readingfactory");
+    try {
+      const proof = await verifyPoolAtTrade(entry.raw, pool);
+      if (!b.isConnected || focused?.raw.hash !== entry.raw.hash) return;
+      const url = networks[entry.raw.chain].explorer;
+      output.innerHTML =
+        esc(tr("poolconfirmed")) +
+        " " +
+        link(url + "/block/" + proof.block, "#" + proof.block) +
+        "<br>" +
+        link(url + "/address/" + proof.factory, tr("factory")) +
+        " → " +
+        link(url + "/address/" + proof.pool, proof.pool);
+    } catch (error) {
+      if (b.isConnected)
+        output.textContent =
+          error.message === "inconsistent"
+            ? tr("poolmismatch")
+            : tr("factoryoffline");
+    } finally {
+      b.disabled = false;
+    }
+    return;
+  }
   if (b.hasAttribute("data-party-history")) {
     inspector.openContact(paymentParty(focused));
     return;
@@ -1614,4 +1652,14 @@ if (
 } else if (workspace.example && query.get("ask") === "deposit") {
   $("statement-note").open = true;
   submitQuestion(tr("askdeposit"));
+} else if (
+  workspace.id === "deposits" &&
+  query.get("compare") === "1" &&
+  depositPairs[0]
+) {
+  inspector.openPair(depositPairs[0].other.raw.hash);
+} else if (workspace.id === "real" && query.get("proof") === "pool") {
+  showReceipt();
+  $("chain-proof").open = true;
+  $("chain-proof").scrollIntoView({ block: "center" });
 }

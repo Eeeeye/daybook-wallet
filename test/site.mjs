@@ -21,13 +21,18 @@ export async function testSite(url) {
     }
     try {
       const body = await fs.readFile(file);
+      const types = {
+        ".js": "text/javascript",
+        ".css": "text/css",
+        ".html": "text/html",
+        ".json": "application/json",
+        ".mp4": "video/mp4",
+        ".vtt": "text/vtt",
+        ".jpg": "image/jpeg",
+      };
       res.setHeader(
         "Content-Type",
-        file.endsWith(".js")
-          ? "text/javascript"
-          : file.endsWith(".css")
-            ? "text/css"
-            : "text/html",
+        types[path.extname(file)] || "application/octet-stream",
       );
       res.end(body);
     } catch {

@@ -1,0 +1,44 @@
+[
+  {
+    "start": 0,
+    "end": 23,
+    "title": "Two deposits",
+    "en": "This is Daybook, a wallet statement you can check yourself. Look at these two deposits. Both show eleven point one four seven five two eight. Even their shortened sender addresses match. These are real Ethereum transactions. Did the wallet get paid twice?",
+    "zh": "这是 Daybook，一个每笔钱都能查证的钱包账本。打开钱包，两笔来款的金额都是 11.147528，连付款地址的开头和结尾都相同。这是以太坊主网上真实发生的两笔交易。这个钱包真的收了两次钱吗？"
+  },
+  {
+    "start": 23,
+    "end": 50,
+    "title": "Check the receipts",
+    "en": "Let's compare the receipts. The first transfer came from Circle's USDC contract. Twenty-four seconds later, another contract issued a different token with a similar-looking symbol. I can check both receipts against a live Ethereum node. Only the first transfer added USDC. Daybook keeps the other token in its own total.",
+    "zh": "把两张回执放在一起看。第一笔来自 Circle 的 USDC 合约。24 秒后，另一个合约转来了符号看着很像的代币。点这里，两张回执都可以到以太坊节点复核。只有第一笔增加了 USDC；另一种代币单独记账。"
+  },
+  {
+    "start": 50,
+    "end": 75,
+    "title": "Ask about one sender",
+    "en": "I'll label the first address June payer. The label stays in my browser. Now I can ask how much USDC June payer sent me. The answer links straight to the one matching receipt. I no longer have to compare forty hexadecimal characters every time I look up this person.",
+    "zh": "我给第一个地址备注为 June payer。备注只存在我的浏览器。现在我直接问，这个人给我转过多少 USDC？回答只链接到对应的那一笔。下次想找这个付款人，就不用再逐位核对地址。"
+  },
+  {
+    "start": 75,
+    "end": 106,
+    "title": "Look for the purpose",
+    "en": "An amount alone can't tell me whether I was paid for work. In this example wallet, eighty USDC arrived without a description. I ask whether it was salary. The assistant leaves the purpose open, then checks a signed payment receipt against the sender, amount and transaction. It finds a train reimbursement. Reimbursements rise from one hundred forty to two hundred twenty. Work income stays the same.",
+    "zh": "光凭金额看不出一笔钱是不是工资。这个示例钱包收到了没有说明的 80 USDC。问它是不是工资，助手先保留为待核对。找到付款方签名的收据后，它核对签名、金额和交易，认出这是火车票报销。报销从 140 增至 220，工作收入保持不变。"
+  },
+  {
+    "start": 106,
+    "end": 137,
+    "title": "Explain a real swap",
+    "en": "Here is another real transaction. The wallet spent a quarter of an ether and received wrapped bitcoin. Counting that bitcoin as another payment would overstate income. Daybook follows the wallet movements into the Uniswap pool. This button asks the factory for the pool at the original block and checks it against the swap event. The exchange contributes zero to payments received. Gas has its own line.",
+    "zh": "再看一笔真实交易。钱包用 0.25 ETH 换到了 WBTC。如果把换回来的币再算成一笔收款，收入就会被高估。Daybook 顺着资金流找到 Uniswap 交易池，查询成交区块的工厂合约，核对回执里的成交事件。兑换计入收款的金额是零，网络费单独列出。"
+  },
+  {
+    "start": 137,
+    "end": 163,
+    "title": "Follow the evidence",
+    "en": "To look up an account, I can also enter an ENS name. This live result shows the resolved address, network and block. For a supporting payer, the assistant can follow its ENS service record to look for a signed receipt. When evidence is missing, the payment stays open. You can try Daybook with any public Ethereum wallet, without signing in.",
+    "zh": "查钱包时也可以输入 ENS 名称。这里的实时结果会给出解析到的地址、网络和区块。如果付款方公布了收据服务，助手可以沿 ENS 记录去找签名收据。缺少证据，账目就保留为待核对。输入公开以太坊地址，任何人都能直接试玩。"
+  }
+]
