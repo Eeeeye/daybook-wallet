@@ -2,7 +2,7 @@
   "agent": {
     "name": "daybook-journal.eth",
     "chainId": 11155111,
-    "block": 12282614,
+    "block": 12282748,
     "owner": "0x8fa6532a2573e0d25506b600806ea30f934a3f6f",
     "resolver": "0x6b4f537d7ec00eba8c273f5fd1916e39b0a8d76a",
     "card": "https://eeeeye.github.io/daybook-wallet/agent.json",
@@ -38,6 +38,14 @@
   "uniswap": {
     "status": "verified",
     "fullUsdcAttribution": true,
+    "counterAssets": [
+      {
+        "asset": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "symbol": "WETH",
+        "decimals": 18,
+        "units": "290171900489845118"
+      }
+    ],
     "pools": [
       {
         "version": 2,

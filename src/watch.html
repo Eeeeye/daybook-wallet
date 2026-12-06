@@ -36,6 +36,7 @@
         controls
         playsinline
         preload="metadata"
+        poster="./media/judge-cover.jpg"
         aria-label="Daybook screen recording with English and Chinese subtitles"
       >
         <source src="./media/judge-picture.mp4" type="video/mp4" />
@@ -53,11 +54,30 @@
         />
         <a href="./media/judge-picture.mp4">Open the recording</a>
       </video>
+      <nav id="chapters" class="film-chapters" aria-label="Jump to a question in the video" hidden>
+        <button type="button" data-seconds="0"><time datetime="PT0S">0:00</time> Where did my USDC go?</button>
+        <button type="button" data-seconds="40"><time datetime="PT40S">0:40</time> Was I paid twice?</button>
+        <button type="button" data-seconds="115"><time datetime="PT115S">1:55</time> Was this work income?</button>
+      </nav>
       <p class="media-links">
         <a href="./balance.html?lang=en&amp;example=1">Check the USDC change</a
         ><a href="./?lang=en&amp;view=deposits&amp;compare=1">Compare the deposits</a
         ><a href="./media/walkthrough.mp4">Earlier narrated preview (1:08)</a>
       </p>
     </main>
+    <script type="module">
+      const film = document.querySelector("video");
+      const chapters = document.getElementById("chapters");
+      chapters.hidden = false;
+      chapters.addEventListener("click", async event => {
+        const button = event.target.closest("button[data-seconds]");
+        if (!button) return;
+        if (!film.readyState) {
+          await new Promise(resolve => film.addEventListener("loadedmetadata", resolve, { once: true }));
+        }
+        film.currentTime = Number(button.dataset.seconds);
+        film.play().catch(() => film.focus());
+      });
+    </script>
   </body>
 </html>

@@ -1,27 +1,35 @@
 [
   {
     "start": 0,
-    "end": 13,
+    "end": 6,
     "title": "Where did my USDC go?",
     "zhTitle": "我的 USDC 去了哪里",
-    "en": "This wallet is down about four hundred and eleven USDC. Did the owner spend it? I ask Daybook why the balance dropped and open the transaction it found.",
-    "zh": "这个钱包少了大约 411 USDC。是花出去了吗？我直接问 Daybook，为什么我的 USDC 少了，再打开它从账单里找出来的这笔交易。"
+    "en": "My wallet is down almost four hundred and eleven USDC. Did I spend it?",
+    "zh": "我的钱包少了将近 411 USDC。这笔钱是我花掉的吗？"
+  },
+  {
+    "start": 6,
+    "end": 13,
+    "title": "Find the reconciliation service",
+    "zhTitle": "通过 ENS 找到对账服务",
+    "en": "I open the debit. Daybook follows its ENS record on Sepolia and reads the Ethereum transaction.",
+    "zh": "我点开这笔支出。Daybook 通过 Sepolia 上的 ENS 记录找到对账服务，读取以太坊主网交易。"
   },
   {
     "start": 13,
-    "end": 25,
-    "title": "Find the reconciliation service",
-    "zhTitle": "通过 ENS 找到对账服务",
-    "en": "On Sepolia, the ENS name daybook-journal dot eth publishes the service for this check. Daybook follows that record and reads the wallet’s balances on Ethereum mainnet.",
-    "zh": "在 Sepolia 上，daybook-journal.eth 公布了它提供的对账服务。Daybook 顺着这条 ENS 记录找到服务，再读取这个钱包在以太坊主网上的余额。"
+    "end": 26,
+    "title": "What the wallet received",
+    "zhTitle": "钱包换回了什么",
+    "en": "I got about point two nine wrapped ether back from Uniswap. The amount I paid to anyone else was zero USDC. The network fee was paid separately in ether.",
+    "zh": "原来我通过 Uniswap 换回了大约 0.29 WETH。这笔交易里，付给别人的 USDC 是零。网络费是单独用 ETH 付的。"
   },
   {
-    "start": 25,
+    "start": 26,
     "end": 40,
     "title": "Account for the whole difference",
     "zhTitle": "核清整笔差额",
-    "en": "The missing USDC went into a Uniswap pool and about point two nine wrapped ether came back. The factory confirms the pool at the trade block. External payment is zero. Gas was paid separately in ether.",
-    "zh": "减少的 USDC 全进了 Uniswap 池，钱包换回约 0.29 WETH。我们在成交区块向工厂合约核实了这个池。整笔差额都对上了，对外付款是零，网络费另付 ETH。"
+    "en": "Here are the balances before and after the block. Daybook checked the other transfers and matched the pool on the receipt to the one returned by Uniswap’s factory. The unexplained difference is zero.",
+    "zh": "展开核对依据，就能看区块前后的余额。Daybook 检查了同一区块的其他转账，还把回执里的交易池和 Uniswap 工厂查到的地址一一核对。未解释的差额是零。"
   },
   {
     "start": 40,
@@ -60,7 +68,7 @@
     "end": 157,
     "title": "Keep the evidence",
     "zhTitle": "留下一份能复核的记录",
-    "en": "Back at the first wallet, I can download the ENS service record, both USDC balances, and the verified Uniswap pool in one report. That’s where my USDC went.",
-    "zh": "回到第一份账单，我可以把 ENS 服务记录、前后两个 USDC 余额和已核实的 Uniswap 池一起下载。这笔钱去了哪里，以后也能复查。"
+    "en": "Back at the first wallet, I download one report with both balances, the ENS service record and the verified Uniswap pool. I can check where the money went again later.",
+    "zh": "回到第一份账单，我把两个余额、ENS 服务记录和已核实的 Uniswap 交易池下载成一份凭据，以后随时可以复查这笔钱的去向。"
   }
 ]

@@ -1329,6 +1329,10 @@ footer a {
   border-radius: 16px;
   border: 1px solid var(--line);
 }
+.film-chapters { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.film-chapters button { min-height: 44px; color: var(--action); font: inherit; font-weight: 600; background: transparent; padding: 4px 0; }
+.film-chapters button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.film-chapters time { margin-inline-end: 5px; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 500; }
 .media-links {
   display: flex;
   align-items: center;

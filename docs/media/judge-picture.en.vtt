@@ -1,31 +1,34 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:04.767
-This wallet is down about four hundred and eleven USDC.
+00:00:00.000 --> 00:00:04.696
+My wallet is down almost four hundred and eleven USDC.
 
-00:00:04.767 --> 00:00:06.760
-Did the owner spend it?
+00:00:04.696 --> 00:00:06.000
+Did I spend it?
 
-00:00:06.760 --> 00:00:13.000
-I ask Daybook why the balance dropped and open the transaction it found.
+00:00:06.000 --> 00:00:07.266
+I open the debit.
 
-00:00:13.000 --> 00:00:19.217
-On Sepolia, the ENS name daybook-journal dot eth publishes the service for this check.
+00:00:07.266 --> 00:00:13.000
+Daybook follows its ENS record on Sepolia and reads the Ethereum transaction.
 
-00:00:19.217 --> 00:00:25.000
-Daybook follows that record and reads the wallet’s balances on Ethereum mainnet.
+00:00:13.000 --> 00:00:18.079
+I got about point two nine wrapped ether back from Uniswap.
 
-00:00:25.000 --> 00:00:31.894
-The missing USDC went into a Uniswap pool and about point two nine wrapped ether came back.
+00:00:18.079 --> 00:00:22.126
+The amount I paid to anyone else was zero USDC.
 
-00:00:31.894 --> 00:00:35.606
-The factory confirms the pool at the trade block.
+00:00:22.126 --> 00:00:26.000
+The network fee was paid separately in ether.
 
-00:00:35.606 --> 00:00:37.500
-External payment is zero.
+00:00:26.000 --> 00:00:29.482
+Here are the balances before and after the block.
 
-00:00:37.500 --> 00:00:40.000
-Gas was paid separately in ether.
+00:00:29.482 --> 00:00:37.513
+Daybook checked the other transfers and matched the pool on the receipt to the one returned by Uniswap’s factory.
+
+00:00:37.513 --> 00:00:40.000
+The unexplained difference is zero.
 
 00:00:40.000 --> 00:00:41.974
 Here’s a second wallet.
@@ -99,8 +102,8 @@ Reimbursements rise from one hundred forty to two hundred twenty.
 00:02:23.876 --> 00:02:26.000
 Work income stays the same.
 
-00:02:26.000 --> 00:02:35.155
-Back at the first wallet, I can download the ENS service record, both USDC balances, and the verified Uniswap pool in one report.
+00:02:26.000 --> 00:02:34.018
+Back at the first wallet, I download one report with both balances, the ENS service record and the verified Uniswap pool.
 
-00:02:35.155 --> 00:02:37.000
-That’s where my USDC went.
+00:02:34.018 --> 00:02:37.000
+I can check where the money went again later.

@@ -11,7 +11,7 @@
       content="Follow a real 410.967581 USDC balance change from the wallet statement to the verified Uniswap pool."
     />
     <title>Daybook · Product walkthrough</title>
-    <link rel="stylesheet" href="./assets/app-e06a312b3391.css" />
+    <link rel="stylesheet" href="./assets/app-53d40eb6b483.css" />
   </head>
   <body>
     <header class="mast">
@@ -36,28 +36,48 @@
         controls
         playsinline
         preload="metadata"
+        poster="./media/judge-cover.jpg?v=8072e4e88fac"
         aria-label="Daybook screen recording with English and Chinese subtitles"
       >
-        <source src="./media/judge-picture.mp4?v=1c9137f41ebe" type="video/mp4" />
+        <source src="./media/judge-picture.mp4?v=8072e4e88fac" type="video/mp4" />
         <track
           kind="subtitles"
           srclang="en"
           label="English"
-          src="./media/judge-picture.en.vtt"
+          src="./media/judge-picture.en.vtt?v=8072e4e88fac"
         />
         <track
           kind="subtitles"
           srclang="zh"
           label="中文"
-          src="./media/judge-picture.zh.vtt"
+          src="./media/judge-picture.zh.vtt?v=8072e4e88fac"
         />
-        <a href="./media/judge-picture.mp4?v=1c9137f41ebe">Open the recording</a>
+        <a href="./media/judge-picture.mp4?v=8072e4e88fac">Open the recording</a>
       </video>
+      <nav id="chapters" class="film-chapters" aria-label="Jump to a question in the video" hidden>
+        <button type="button" data-seconds="0"><time datetime="PT0S">0:00</time> Where did my USDC go?</button>
+        <button type="button" data-seconds="40"><time datetime="PT40S">0:40</time> Was I paid twice?</button>
+        <button type="button" data-seconds="115"><time datetime="PT115S">1:55</time> Was this work income?</button>
+      </nav>
       <p class="media-links">
         <a href="./balance.html?lang=en&amp;example=1">Check the USDC change</a
         ><a href="./?lang=en&amp;view=deposits&amp;compare=1">Compare the deposits</a
         ><a href="./media/walkthrough.mp4">Earlier narrated preview (1:08)</a>
       </p>
     </main>
+    <script type="module">
+      const film = document.querySelector("video");
+      const chapters = document.getElementById("chapters");
+      chapters.hidden = false;
+      chapters.addEventListener("click", async event => {
+        const button = event.target.closest("button[data-seconds]");
+        if (!button) return;
+        if (!film.readyState) {
+          await new Promise(resolve => film.addEventListener("loadedmetadata", resolve, { once: true }));
+        }
+        film.currentTime = Number(button.dataset.seconds);
+        film.play().catch(() => film.focus());
+      });
+    </script>
   </body>
 </html>

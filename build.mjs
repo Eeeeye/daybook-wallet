@@ -88,7 +88,8 @@ for (const lang of ["en", "zh"]) {
 const watch = (
   await fs.readFile(path.join(root, "src/watch.html"), "utf8")
 ).replace("./assets/app.css", "./assets/" + cssName)
-  .replaceAll(picturePath, picturePath + "?v=" + pictureRevision);
+  .replaceAll(picturePath, picturePath + "?v=" + pictureRevision)
+  .replace(/(judge-picture\.(?:en|zh)\.vtt|judge-cover\.jpg)"/g, '$1?v=' + pictureRevision + '"');
 await fs.writeFile(path.join(output, "watch.html"), watch);
 const narrate = (await fs.readFile(path.join(root, "src/narrate.html"), "utf8"))
   .replace("./assets/voice.js", "./assets/" + voiceName)
