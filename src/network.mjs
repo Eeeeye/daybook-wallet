@@ -248,7 +248,7 @@ export function rpcLogs(receipt, tx) {
     };
   });
 }
-async function nodeRpc(node, method, params, signal, nullable = false) {
+export async function nodeRpc(node, method, params, signal, nullable = false) {
   const limit = AbortSignal.timeout(6500);
   const res = await fetch(node, {
     method: "POST",

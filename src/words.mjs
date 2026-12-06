@@ -23,6 +23,8 @@ export const messages = {
   breakdown: ["What it was for", "收款用途"],
   activity: ["Activity", "交易记录"],
   tryreal: ["Explore a real Uniswap trade", "查看一笔真实的 Uniswap 兑换"],
+  usdcwhy: ["Why did my USDC drop?", "我的 USDC 为什么少了？"],
+  explainentry: ["Reconcile this USDC change ↗", "核对这笔 USDC 变动 ↗"],
   tryhint: ["Ethereum mainnet · Public transaction", "以太坊主网 · 公开交易"],
   footer: ["Read-only wallet journal", "只读钱包账本"],
   sourcecode: ["Source code ↗", "源代码 ↗"],

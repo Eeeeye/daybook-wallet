@@ -750,6 +750,8 @@ function receipt() {
     "</strong>" +
     esc(tr(matched?.other === e ? "othercredit" : reason)) +
     "</div>";
+  if (!workspace.example && r.chain === 1 && e.changes.some(x => x.id === networks[1].usdc))
+    h += '<p><a class="inline-link" href="' + esc(balanceURL(e)) + '">' + tr("explainentry") + "</a></p>";
   if (paymentParty(e))
     h +=
       '<div class="receipt-actions"><button type="button" class="inline-link" data-party-history>' +
@@ -937,6 +939,8 @@ function render() {
   current = allEntries.filter(
     (x) => period === "all" || x.raw.time.startsWith(period),
   );
+  const outflows = usdcOutflows();
+  $("explain-usdc").href = outflows.length > 1 ? "#journal-answer" : balanceURL(outflows[0]);
   const senders = current
     .filter((e) => e.kind === "received")
     .map(paymentParty)
@@ -953,10 +957,42 @@ function render() {
   showAnswer();
   inspector.updateHighlights();
 }
+function usdcOutflows() {
+  return !workspace.example && workspace.chain === 1 ?
+    current.filter(e => e.outgoing.some(x => x.id === networks[1].usdc)) : [];
+}
+function balanceURL(entry) {
+  const url = new URL("./balance.html", location.href);
+  url.searchParams.set("lang", lang);
+  if (!workspace.example && workspace.chain === 1) {
+    url.searchParams.set("wallet", workspace.wallet);
+    if (entry) url.searchParams.set("tx", entry.raw.hash);
+  }
+  return url.href;
+}
 function showAnswer() {
   const parent = $("journal-answer");
   parent.hidden = !asked;
   if (!asked) return;
+  if (/usdc/i.test(asked) && /为什么.*[少减变降]|[少减变降].*(怎么|原因)|why.*(drop|less|decreas|fall|chang|down)|where.*(go|went)/i.test(asked)) {
+    const rows = usdcOutflows();
+    $("answer-text").textContent = rows.length ?
+      (lang === "zh" ? "选择要核对的转出，比较成交前后的余额。" : "Choose an outgoing transaction to compare its opening and closing balances.") :
+      (lang === "zh" ? "打开余额对账，输入钱包和交易哈希，或选一笔真实交易。" : "Open a balance check with a wallet and transaction hash, or use the public example.");
+    const sources = $("answer-sources");
+    sources.replaceChildren();
+    for (const entry of rows.length ? rows : [null]) {
+      const a = document.createElement("a");
+      a.className = "inline-link";
+      a.href = balanceURL(entry);
+      const movement = entry?.outgoing.find(x => x.id === networks[1].usdc);
+      a.textContent = entry ? entry.raw.time.slice(0, 10) + " · −" + quantity(movement.amount, 6) +
+        " USDC · " + short(entry.raw.hash) + " ↗" : tr("usdcwhy");
+      sources.append(a);
+    }
+    $("answer-investigation").hidden = true;
+    return;
+  }
   const reply = answerQuestion(
     asked,
     current,
@@ -999,6 +1035,13 @@ function submitQuestion(value) {
 $("question-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   submitQuestion($("question").value);
+});
+$("explain-usdc").addEventListener("click", event => {
+  if ($("explain-usdc").getAttribute("href") !== "#journal-answer") return;
+  event.preventDefault();
+  $("statement-note").open = true;
+  submitQuestion(tr("usdcwhy"));
+  $("answer-sources").querySelector("a")?.focus();
 });
 $("sample-question").addEventListener("click", () =>
   submitQuestion($("sample-question").textContent),
@@ -1519,6 +1562,8 @@ $("discover-journal").addEventListener("click", async () => {
       link(found.journal, tr("openjournal")) +
       " · " +
       link(found.card, tr("servicecard")) +
+      (found.balanceAction ? " · " + link(found.balanceAction.web + "?lang=" + lang +
+        "&agent=" + encodeURIComponent(found.name) + "&directory=" + found.chain, tr("usdcwhy")) : "") +
       " · " +
       esc(networks[current.info.chain].name) +
       " · " +

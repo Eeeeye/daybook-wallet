@@ -20,6 +20,7 @@ async function readSmall(url, signal) {
     signal,
     redirect: "error",
     credentials: "omit",
+    cache: "no-cache",
     referrerPolicy: "no-referrer",
     headers: { Accept: "application/json" },
   });
@@ -95,7 +96,21 @@ export async function discoverJournal(
   const journal = publicURL(card.daybook.journal, origin);
   if (journal.origin !== origin.origin || journal.search || journal.hash)
     throw Error("issuer");
-  return { ...owner, card: origin.href, journal: journal.href };
+  const capability = card.daybook.actions?.reconcileUSDC;
+  let balanceAction = null;
+  if (capability?.protocol === "daybook.usdc-balance/1" && capability.chainId === 1 &&
+      capability.export === "reconcileUSDC" &&
+      typeof capability.web === "string" && typeof capability.module === "string") {
+    try {
+      const web = publicURL(capability.web, origin);
+      const module = publicURL(capability.module, origin);
+      if ([web, module].every(url => url.origin === origin.origin && !url.hash && !url.search))
+        balanceAction = { web: web.href, module: module.href };
+    } catch {
+      // A broken optional action cannot invalidate the journal itself.
+    }
+  }
+  return { ...owner, card: origin.href, journal: journal.href, balanceAction };
 }
 // A Daybook issuer advertises its receipt directory using an ENSIP-26 web endpoint.
 export async function investigate(

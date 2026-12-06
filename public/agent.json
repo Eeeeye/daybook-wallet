@@ -3,6 +3,17 @@
   "description": "A read-only wallet reconciliation assistant. Inspect payments, group senders, check Uniswap swaps and verify payment evidence in the browser.",
   "daybook": {
     "protocol": "wallet-journal/1",
-    "journal": "./"
+    "journal": "./",
+    "actions": {
+      "reconcileUSDC": {
+        "protocol": "daybook.usdc-balance/1",
+        "chainId": 1,
+        "web": "./balance.html",
+        "module": "./actions/reconcile-usdc.js",
+        "export": "reconcileUSDC",
+        "inputs": ["wallet", "transaction"],
+        "description": "Explain a wallet's USDC change at a transaction block using historical balances, transfer logs and Uniswap factory evidence."
+      }
+    }
   }
 }

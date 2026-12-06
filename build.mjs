@@ -8,29 +8,34 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const output = path.join(root, "docs"),
   assets = path.join(output, "assets");
 await fs.mkdir(assets, { recursive: true });
-const bundle = (entry) =>
+const bundle = (entry, format = "iife") =>
   build({
     entryPoints: [path.join(root, "src", entry)],
     bundle: true,
     minify: true,
     write: false,
-    format: "iife",
+    format,
     platform: "browser",
     target: ["es2022"],
     legalComments: "inline",
   });
-const [js, voice] = await Promise.all([bundle("app.mjs"), bundle("voice.mjs")]);
+const [js, voice, balanceUI, balanceAction] = await Promise.all([
+  bundle("app.mjs"), bundle("voice.mjs"), bundle("balance-ui.mjs"), bundle("balance.mjs", "esm"),
+]);
 const css = await fs.readFile(path.join(root, "src/app.css"));
 const revision = (data) =>
   createHash("sha256").update(data).digest("hex").slice(0, 12);
 const jsBytes = js.outputFiles[0].contents;
 const voiceBytes = voice.outputFiles[0].contents;
 const voiceName = "voice-" + revision(voiceBytes) + ".js";
+const balanceBytes = balanceUI.outputFiles[0].contents;
+const balanceName = "balance-ui-" + revision(balanceBytes) + ".js";
 const jsName = "app-" + revision(jsBytes) + ".js",
   cssName = "app-" + revision(css) + ".css";
 await Promise.all([
   fs.writeFile(path.join(assets, jsName), jsBytes),
   fs.writeFile(path.join(assets, voiceName), voiceBytes),
+  fs.writeFile(path.join(assets, balanceName), balanceBytes),
   fs.writeFile(path.join(assets, cssName), css),
 ]);
 // A cached HTML page may still refer to an earlier published bundle during a Pages rollout.
@@ -53,6 +58,12 @@ const html = (await fs.readFile(path.join(root, "src/index.html"), "utf8"))
   .replace("./assets/app.js", "./assets/" + jsName)
   .replace("./assets/app.css", "./assets/" + cssName);
 await fs.writeFile(path.join(output, "index.html"), html);
+await fs.mkdir(path.join(output, "actions"), { recursive: true });
+await fs.writeFile(path.join(output, "actions/reconcile-usdc.js"), balanceAction.outputFiles[0].contents);
+const balancePage = (await fs.readFile(path.join(root, "src/balance.html"), "utf8"))
+  .replace("./assets/balance-ui.js", "./assets/" + balanceName)
+  .replace("./assets/app.css", "./assets/" + cssName);
+await fs.writeFile(path.join(output, "balance.html"), balancePage);
 await fs.writeFile(path.join(output, ".nojekyll"), "");
 const watch = (
   await fs.readFile(path.join(root, "src/watch.html"), "utf8")
@@ -71,9 +82,10 @@ await fs.copyFile(
 );
 for (const f of await fs.readdir(assets))
   if (
-    /^(?:app|voice)-[a-f0-9]{12}\.(js|css)$/.test(f) &&
+    /^(?:app|voice|balance-ui)-[a-f0-9]{12}\.(js|css)$/.test(f) &&
     f !== jsName &&
     f !== voiceName &&
+    f !== balanceName &&
     f !== cssName &&
     !published.has(f)
   )
