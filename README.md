@@ -29,6 +29,13 @@ The question box uses a small bilingual example-based classifier in the browser 
 
 ### Verify the Uniswap integration
 
+The public app produced both reports below. To repeat either check, open the corresponding wallet view and choose **Run on-chain checks**.
+
+| Ethereum transaction | Wallet outcome | Independent factory check |
+| --- | --- | --- |
+| [USDC to WETH, December 6, 2026](https://eeeeye.github.io/daybook-wallet/?lang=en&view=tx-1-0x71fcb9a32527ecc97f76b578fd9da8e4259a1e7c0b26c00418dc8c5be63dda7e-0x6356331182c8c97268b4618deac455d38e5dcd8d&review=1) | Spent 410.967581 USDC, received 0.290171900489845118 WETH | v2 `getPair` at block 26,570,512. [Downloaded report](evidence/uniswap/mainnet-v2.json) · [Source receipt](https://etherscan.io/tx/0x71fcb9a32527ecc97f76b578fd9da8e4259a1e7c0b26c00418dc8c5be63dda7e) |
+| [ETH to WBTC, August 9, 2021](https://eeeeye.github.io/daybook-wallet/?lang=en&view=real&review=1) | Spent 0.25 ETH, received 0.01713487 WBTC | v3 `getPool` at block 12,992,661. [Downloaded report](evidence/uniswap/mainnet-v3.json) · [Source receipt](https://etherscan.io/tx/0x000007e1111cbd97f74cfc6eea2879a5b02020f26960ac06f4af0f9395372b64) |
+
 | What to inspect | Evidence |
 | --- | --- |
 | Derive the pool from the factory, tokens and fee | [Factory and pool derivation](https://github.com/Eeeeye/daybook-wallet/blob/2cc77b352bbce8a4611ed01448c5c8e358ba503a/src/ledger.mjs#L65-L81) · [Match the receipt emitter](https://github.com/Eeeeye/daybook-wallet/blob/2cc77b352bbce8a4611ed01448c5c8e358ba503a/src/ledger.mjs#L138-L164) |

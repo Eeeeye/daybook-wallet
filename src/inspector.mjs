@@ -394,7 +394,8 @@ export function mountInspector({ context, openReceipt, saveAlias }) {
           periodText,
           networks[chain].name,
           tr(
-            current.length + " loaded entries",
+            current.length +
+              (current.length === 1 ? " loaded entry" : " loaded entries"),
             "已载入 " + current.length + " 笔",
           ),
         ].join(" · "),

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import real from "../src/mainnet.json" with { type: "json" };
 import deposits from "../src/deposits.json" with { type: "json" };
+import v2Report from "../evidence/uniswap/mainnet-v2.json" with { type: "json" };
 import { testSite } from "./site.mjs";
 
 const site = await testSite(process.argv[2]);
@@ -193,6 +194,31 @@ try {
     "PASS paging, refresh and persistence for public wallet",
     state.hashes.length,
     "receipts; June canonical USDC 535.772156, two lookalike pairs contribute 330.911864 USDC",
+  );
+  const [v2] = v2Report.checks;
+  const route = "tx-" + v2Report.chain + "-" + v2.hash + "-" + v2Report.wallet;
+  await page.goto(site.url + "?lang=en&view=" + route + "&review=1");
+  const importedReview = page.locator(
+    '#activity-inspector[data-screen="review"][open]',
+  );
+  await importedReview.waitFor({ timeout: 90000 });
+  await importedReview
+    .getByRole("button", { name: "Run on-chain checks" })
+    .click();
+  await importedReview
+    .getByRole("button", { name: "Download evidence" })
+    .waitFor({ timeout: 65000 });
+  assert.match(await importedReview.innerText(), /Uniswap v2 exchange/);
+  assert.match(
+    await importedReview.locator(".review-verdict").innerText(),
+    new RegExp("Pool confirmed at block " + v2.block),
+  );
+  assert.match(
+    await importedReview.locator(".review-status").innerText(),
+    /zero to payments received/,
+  );
+  console.log(
+    "PASS independent mainnet v2 import, getPair and wallet classification",
   );
 } finally {
   await browser.close();

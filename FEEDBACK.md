@@ -22,4 +22,6 @@ Address-history indexes can also lead to large token distributions. Paginating e
 
 We would use a documented historical example that starts with a transaction hash and a wallet address, then derives the wallet's input, output, native wrapping, authenticated pool and gas. A paired fixture containing the raw logs and expected integer amounts would let wallet developers replay the same result without an indexer. Useful follow-ups would cover a refund and a multi-hop execution.
 
-The team tested historical v2/v3-style AMM receipt tooling and a real v3 swap. This project reads completed transactions. The Trading API and v4 execution were outside this build.
+On December 6 we opened a second mainnet transaction from a fresh browser. This wallet exchanged 410.967581 USDC for 0.290171900489845118 WETH. The v2 factory’s `getPair` at block 26,570,512 returned the USDC/WETH pair that emitted the Swap. Both versions of the protocol now have a downloadable report from the same live workflow. [Open the v2 transaction in Daybook](https://eeeeye.github.io/daybook-wallet/?lang=en&view=tx-1-0x71fcb9a32527ecc97f76b578fd9da8e4259a1e7c0b26c00418dc8c5be63dda7e-0x6356331182c8c97268b4618deac455d38e5dcd8d&review=1) · [v2 report](evidence/uniswap/mainnet-v2.json) · [v3 report](evidence/uniswap/mainnet-v3.json)
+
+Daybook reads completed transactions from Uniswap v2 and v3 pools.

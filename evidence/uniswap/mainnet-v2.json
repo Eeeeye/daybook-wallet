@@ -1,0 +1,22 @@
+{
+  "wallet": "0x6356331182c8c97268b4618deac455d38e5dcd8d",
+  "chain": 1,
+  "period": "2026-12",
+  "checkedAt": "2026-12-06T10:26:39.312Z",
+  "loadedEntries": 1,
+  "checks": [
+    {
+      "type": "pool",
+      "chain": 1,
+      "hash": "0x71fcb9a32527ecc97f76b578fd9da8e4259a1e7c0b26c00418dc8c5be63dda7e",
+      "block": 26570512,
+      "receipt": "https://etherscan.io/tx/0x71fcb9a32527ecc97f76b578fd9da8e4259a1e7c0b26c00418dc8c5be63dda7e",
+      "status": "verified",
+      "pool": "0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc",
+      "factory": "0x5c69bee701ef814a2b6a3edd4b1652cb9cc5aa6f",
+      "blockHash": "0x219a5bddd0a4feaa7648c01bbdeb19cad771be20f30999595e33ff7a1d332797",
+      "method": "getPair"
+    }
+  ],
+  "purposeUnconfirmed": []
+}
