@@ -43,8 +43,8 @@
       content="Open a wallet statement, follow the evidence, and see which deposits count as income."
     />
     <title>Daybook — Wallet journal</title>
-    <link rel="stylesheet" href="./assets/app-c93b2952ff04.css" />
-    <script defer src="./assets/app-8f5d48c82865.js"></script>
+    <link rel="stylesheet" href="./assets/app-271690035eb6.css" />
+    <script defer src="./assets/app-b10a8402caaa.js"></script>
   </head>
   <body>
     <a class="skip" href="#activity" data-t="skip">Skip to activity</a>
@@ -101,6 +101,11 @@
           ></label>
         </div>
       </section>
+      <a id="debit-focus" class="debit-focus" hidden>
+        <div><span data-t="usdcdebit">USDC leaving this wallet</span>
+          <strong><span id="debit-amount"></span> <small>USDC</small></strong></div>
+        <span class="debit-question"><span data-t="usdcwhy">Why did my USDC drop?</span> <b aria-hidden="true">→</b></span>
+      </a>
       <section class="overview" aria-label="Statement">
         <div class="balance">
           <div class="card-title">

@@ -71,6 +71,11 @@ test("a separate USDC transfer alongside a real pool exchange cannot be reported
   const simple = await read();
   assert.equal(simple.status, "verified");
   assert.equal(simple.externalUsdcPaid, "0");
+  assert.deepEqual(simple.uniswap.counterAssets.map(x => [x.symbol, x.units]), [["WETH", "80"]]);
+  record.logs.push({ ...transfer(4, raw.hash, other, wallet, 3), address: networks[1].weth });
+  const withSeparateDeposit = await read();
+  assert.equal(withSeparateDeposit.uniswap.counterAssets[0].units, "80");
+  assert.equal(withSeparateDeposit.changes.find(x => x.symbol === "WETH").units, "83");
   record.logs.push(transfer(3, raw.hash, wallet, other, 40));
   const mixed = await read();
   assert.equal(mixed.status, "partial");

@@ -238,4 +238,4 @@ if (!mime)
   status.textContent =
     "当前浏览器无法同时录制画面和麦克风。请用桌面版 Chrome 打开，或下载画面并单独提供真人音轨。";
 else if (!startButton.disabled)
-  status.textContent = "可以先播放画面练习，准备好再点录音。";
+  status.textContent = "可以先播放画面练习，准备好再点录音。画面时长 " + clock(picture.duration) + "。";

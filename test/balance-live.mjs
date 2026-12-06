@@ -22,9 +22,13 @@ try {
   assert.equal(await page.locator("#tx").inputValue(), hash);
   await run(page);
   assert.match(await page.locator("#state").innerText(), /Reconciled/);
+  assert.match(await page.locator("#return-amount").innerText(), /0.290172 WETH/);
+  assert.match(await page.locator("#facts").innerText(), /0 USDC/);
+  await page.locator("#evidence summary").click();
   assert.deepEqual(await Promise.all(["opening","movement","closing"].map(id => page.locator("#"+id).innerText())),
     ["4,570.709526","−410.967581","4,159.741945"]);
-  assert.match(await page.locator("#facts").innerText(), /0.290171900489845118 WETH/);
+  assert.match(await page.locator("#asset-exact").innerText(), /0.290171900489845118 WETH/);
+  assert.match(await page.locator("#remainder").innerText(), /0 USDC/);
   assert.match(await page.locator("#ens-proof").innerText(), /daybook-journal.eth.*Sepolia.*Block/);
   assert.match(await page.locator("#pool-proof").innerText(), /v2 getPair.*26,570,512/);
   assert.equal(await page.locator("#receipt").getAttribute("href"), "https://etherscan.io/tx/" + hash);
@@ -52,6 +56,8 @@ try {
   await run(page);
   assert.equal(await page.locator("#movement").innerText(), "+11.147528");
   assert.match(await page.locator("#state").innerText(), /核平/);
+  assert.equal(await page.locator("#return-leg").isVisible(), false);
+  await page.locator("#evidence summary").click();
   assert.equal(await page.locator("#tx-source").innerText(), "以太坊回执");
   console.log("PASS independent received transfer on a second wallet, Chinese mobile layout and stale evidence cleared");
   await page.locator("#tx").fill(hash);
@@ -59,6 +65,13 @@ try {
   await page.waitForFunction(() => !document.querySelector("#run").disabled,null,{timeout:95000});
   assert.match(await page.locator("#progress").innerText(), /没有参与/);
   assert.equal(await page.locator("#result").isVisible(), false);
+  await page.goto(new URL("?lang=en&view=tx-1-" + hash + "-" + original.wallet, root).href);
+  const debit = page.locator("#debit-focus");
+  await debit.waitFor({timeout:90000});
+  assert.match(await debit.innerText(), /−410.967581 USDC/);
+  await debit.click();
+  await page.waitForFunction(()=>document.querySelector("#state")?.textContent.includes("Reconciled"),null,{timeout:95000});
+  assert.equal(await page.locator("#asset-arrow").isVisible(), true);
   assert.deepEqual(errors, []);
-  console.log("PASS unrelated-wallet rejection");
+  console.log("PASS unrelated-wallet rejection and one-click check from the real wallet debit");
 } finally { await browser.close(); }

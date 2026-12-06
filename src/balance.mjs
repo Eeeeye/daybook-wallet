@@ -125,11 +125,23 @@ export async function reconcileUSDC({ wallet, transaction }, {
   // attribute the whole change to the exchange when every wallet USDC leg
   // goes directly to or from a factory-verified pool.
   const provenPools = new Set(pools.map(pool => pool.pool));
-  const walletLegs = protocolStatus === "verified" ? decodeRecord(raw).moves.filter(move =>
-    move.asset === mainnet.usdc && move.amount > 0n && move.from !== move.to &&
-    (move.from === owner || move.to === owner)) : [];
-  const swap = protocolStatus === "verified" && walletLegs.length > 0 &&
-    walletLegs.every(move => provenPools.has(move.from === owner ? move.to : move.from));
+  const walletMoves = protocolStatus === "verified" ? decodeRecord(raw).moves.filter(move =>
+    move.amount > 0n && move.from !== move.to && (move.from === owner || move.to === owner)) : [];
+  const usdcMoves = walletMoves.filter(move => move.asset === mainnet.usdc);
+  const swap = usdcMoves.length > 0 &&
+    usdcMoves.every(move => provenPools.has(move.from === owner ? move.to : move.from));
+  // Only show the other side of a trade when the wallet exchanged that token
+  // directly with a verified pool. An unrelated deposit can share the receipt.
+  const pairTokens = new Map(entry.pools.filter(p => provenPools.has(p.pool)).map(p => [p.pool, p.tokens]));
+  const counterUnits = new Map();
+  if (swap) for (const move of walletMoves) {
+    const peer = move.from === owner ? move.to : move.from;
+    if (move.asset === mainnet.usdc || !pairTokens.get(peer)?.includes(move.asset)) continue;
+    const signed = move.to === owner ? move.amount : -move.amount;
+    counterUnits.set(move.asset, (counterUnits.get(move.asset) || 0n) + signed);
+  }
+  const counterAssets = entry.changes.filter(x => net * (counterUnits.get(x.id) ?? 0n) < 0n)
+    .map(x => ({ asset: x.id, symbol: x.symbol, decimals: x.decimals, units: String(counterUnits.get(x.id)) }));
   const classified = swap || ["received", "sent", "failed", "approval", "wrap"].includes(entry.kind) ||
     (net === 0n && entry.kind !== "partial");
   const status = state.status === "conflict" || protocolStatus === "conflict" ? "conflict" :
@@ -137,9 +149,9 @@ export async function reconcileUSDC({ wallet, transaction }, {
   return {
     protocol: "daybook.usdc-balance/1", status, wallet: owner, transaction: hash, chainId: 1,
     token: mainnet.usdc, decimals: 6, block: raw.block, blockHash: state.closingHash || raw.blockHash || null,
-    balance: state, transactionUnits: String(net), kind: entry.kind, uniswap: { status: protocolStatus, fullUsdcAttribution: Boolean(swap), pools },
+    balance: state, transactionUnits: String(net), kind: entry.kind, uniswap: { status: protocolStatus, fullUsdcAttribution: swap, counterAssets, pools },
     changes: entry.changes.map(x => ({ asset: x.id, symbol: x.symbol, decimals: x.decimals, units: String(x.amount) })),
-    externalUsdcPaid: swap || ["received", "failed", "approval", "wrap"].includes(entry.kind) ? "0" :
+    externalUsdcPaid: status === "conflict" ? null : swap || ["received", "failed", "approval", "wrap"].includes(entry.kind) ? "0" :
       entry.kind === "sent" ? String(net < 0n ? -net : 0n) : null,
     ownGasWei: raw.from === owner ? raw.fee : "0",
   };

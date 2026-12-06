@@ -941,6 +941,16 @@ function render() {
   );
   const outflows = usdcOutflows();
   $("explain-usdc").href = outflows.length > 1 ? "#journal-answer" : balanceURL(outflows[0]);
+  const debit = current.length === 1 && outflows.length === 1 ? outflows[0] : null;
+  $("debit-focus").hidden = !debit;
+  $("explain-usdc").hidden = Boolean(debit);
+  if (debit) {
+    const change = debit.outgoing.find(x => x.id === networks[1].usdc);
+    $("debit-amount").textContent = "−" + quantity(change.amount, 6);
+    const url = new URL(balanceURL(debit));
+    url.searchParams.set("check", "1");
+    $("debit-focus").href = url.href;
+  }
   const senders = current
     .filter((e) => e.kind === "received")
     .map(paymentParty)

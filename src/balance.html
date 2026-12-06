@@ -19,11 +19,15 @@
       <p class="muted explain-intro" data-label="intro"></p>
       <form id="request" class="explain-form">
         <div class="explain-fields">
-          <label class="field"><span data-label="agent"></span><input id="name" required value="daybook-journal.eth" maxlength="255" spellcheck="false" autocapitalize="none" /></label>
-          <label class="field"><span data-label="directory"></span><select id="directory"><option value="11155111">Sepolia</option><option value="1">Ethereum</option></select></label>
           <label class="field"><span data-label="wallet"></span><input id="wallet" placeholder="0x…" required maxlength="42" spellcheck="false" autocapitalize="none" /></label>
           <label class="field"><span data-label="hash"></span><input id="tx" placeholder="0x…" required maxlength="66" spellcheck="false" autocapitalize="none" /></label>
         </div>
+        <details class="service-choice" id="service-choice"><summary><span data-label="using"></span> <strong id="service-name"></strong></summary>
+          <div class="explain-fields">
+            <label class="field"><span data-label="agent"></span><input id="name" required value="daybook-journal.eth" maxlength="255" spellcheck="false" autocapitalize="none" /></label>
+            <label class="field"><span data-label="directory"></span><select id="directory"><option value="11155111">Sepolia</option><option value="1">Ethereum</option></select></label>
+          </div>
+        </details>
         <div class="explain-buttons"><button id="run" class="primary" type="submit" data-label="check"></button>
           <button id="example" class="inline-link" type="button" data-label="example"></button></div>
       </form>
@@ -31,16 +35,23 @@
       <a id="continue-at" class="inline-link" hidden></a>
       <section id="result" class="explain-result" aria-labelledby="result-title" tabindex="-1" hidden>
         <header><span id="state" class="proof-tag"></span><h2 id="result-title"></h2><p id="result-detail"></p></header>
-        <dl class="explain-balances">
-          <div><dt data-label="opening"></dt><dd id="opening"></dd><small id="opening-block"></small></div>
-          <div><dt data-label="selected"></dt><dd id="movement"></dd><small data-label="usdc"></small></div>
-          <div><dt data-label="closing"></dt><dd id="closing"></dd><small id="closing-block"></small></div>
-        </dl>
-        <p id="others" hidden></p>
+        <div class="asset-path"><div><span id="movement-label"></span><strong><span id="movement"></span> <small>USDC</small></strong></div>
+          <span id="asset-arrow" class="asset-arrow" aria-hidden="true">→</span>
+          <div id="return-leg"><span id="return-label"></span><strong id="return-amount"></strong></div></div>
         <dl class="explain-facts" id="facts"></dl>
-        <section class="explain-sources" aria-label="Sources"><div><h3>ENS</h3><p id="ens-proof"></p></div><div><h3 id="tx-source"></h3><p id="pool-proof"></p></div></section>
-        <div class="explain-buttons"><a class="inline-link" id="receipt" target="_blank" rel="noreferrer" data-label="receipt"></a>
-          <button class="inline-link" id="download" type="button" data-label="download"></button></div>
+        <details class="balance-evidence" id="evidence"><summary data-label="evidence"></summary>
+          <div class="explain-balances">
+            <div><span data-label="opening"></span><strong id="opening"></strong><small id="opening-block"></small></div>
+            <div><span data-label="closing"></span><strong id="closing"></strong><small id="closing-block"></small></div>
+          </div>
+          <p id="others" hidden></p><p id="remainder" class="balance-remainder"></p><p id="asset-exact" class="exact-amount"></p>
+          <section class="explain-sources" aria-label="Evidence sources">
+            <div><h3 data-label="serviceProof"></h3><p id="ens-proof"></p></div>
+            <div><h3 id="tx-source"></h3><p id="pool-proof"></p></div>
+          </section>
+          <div class="explain-buttons"><a class="inline-link" id="receipt" target="_blank" rel="noreferrer" data-label="receipt"></a>
+            <button class="inline-link" id="download" type="button" data-label="download"></button></div>
+        </details>
       </section>
     </main>
   </body>

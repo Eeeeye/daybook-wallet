@@ -13,6 +13,8 @@ const words = {
   agent: ["Agent name", "对账 Agent 的名称"], directory: ["Name network", "名称所在网络"],
   wallet: ["Wallet on Ethereum", "以太坊主网钱包"], hash: ["Transaction hash", "交易哈希"],
   check: ["Explain the change", "查明变化原因"], example: ["Use a real transaction", "填入一笔真实交易"],
+  using: ["Reconciliation service", "对账服务"], evidence: ["How Daybook checked this", "Daybook 是怎么核实的"],
+  serviceProof: ["Service found through ENS", "通过 ENS 找到的服务"],
   opening: ["Opening USDC balance", "期初 USDC 余额"], selected: ["This transaction", "这笔交易的变动"],
   closing: ["Closing USDC balance", "期末 USDC 余额"], usdc: ["USDC", "USDC"],
   receipt: ["Open original transaction ↗", "打开原始交易 ↗"], download: ["Download evidence", "下载核对凭据"],
@@ -39,6 +41,16 @@ const number = (units, decimals = 6, signed = false) => {
 };
 const blockLabel = n => t("Block ", "区块 ") + n.toLocaleString("en-US");
 const networkName = id => id === 11155111 ? "Sepolia" : "Ethereum";
+function displayAsset(asset) {
+  const units = BigInt(asset.units), amount = units < 0n ? -units : units;
+  if (asset.decimals <= 6) return number(amount, asset.decimals) + " " + asset.symbol;
+  const scale = 10n ** BigInt(asset.decimals - 6);
+  if (amount < scale || amount % scale === 0n) return number(amount, asset.decimals) + " " + asset.symbol;
+  return "≈" + number((amount + scale / 2n) / scale, 6) + " " + asset.symbol;
+}
+function serviceLabel() {
+  $("service-name").textContent = $("name").value.trim() + " · " + networkName(Number($("directory").value));
+}
 const explorer = "https://etherscan.io";
 function link(text, url) {
   const a = document.createElement("a");
@@ -68,6 +80,7 @@ function status() {
   const message = failure || phase;
   $("progress").textContent = message ? label(message) : "";
   $("progress").classList.toggle("warn", Boolean(failure));
+  $("progress").classList.toggle("in-progress", Boolean(phase && !failure));
 }
 function render() {
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
@@ -76,16 +89,18 @@ function render() {
   $("language").textContent = t("中文", "English");
   $("back").href = "./?lang=" + lang;
   for (const el of document.querySelectorAll("[data-label]")) el.textContent = label(el.dataset.label);
+  serviceLabel();
   status();
   if (!result) return;
   const r = result, b = r.balance, uni = r.uniswap, n = BigInt(r.transactionUnits);
-  const verified = r.status === "verified", swap = uni.fullUsdcAttribution;
+  const verified = r.status === "verified", swap = r.status !== "conflict" && uni.fullUsdcAttribution;
   $("result").hidden = false;
   $("state").classList.toggle("warn", !verified);
   $("state").textContent = verified ? t("Reconciled on Ethereum", "已与以太坊余额核平") :
     r.status === "conflict" ? t("Evidence conflict", "证据存在冲突") : t("Partially verified", "部分证据待核实");
-  const others = r.changes.filter(x => x.asset !== r.token && (n < 0n ? BigInt(x.units) > 0n : BigInt(x.units) < 0n));
-  const assets = others.map(x => x.symbol).join(" + ");
+  const others = r.changes.filter(x => x.asset !== r.token);
+  const exchanged = uni.counterAssets || [];
+  const assets = exchanged.map(x => x.symbol).join(" + ");
   const heading = swap && assets ? (n < 0n ? t("USDC exchanged for " + assets, "USDC 已兑换为 " + assets) :
     t(assets + " exchanged for USDC", assets + " 已兑换为 USDC")) :
     n === 0n ? t("This transaction moved no net USDC", "这笔交易的 USDC 净变动为零") :
@@ -102,6 +117,14 @@ function render() {
   $("opening").textContent = number(b.opening);
   $("closing").textContent = number(b.closing);
   $("movement").textContent = number(r.transactionUnits, 6, true);
+  $("movement-label").textContent = n < 0n ? t("Left the wallet", "钱包转出") :
+    n > 0n ? t("Entered the wallet", "钱包收到") : t("Net USDC movement", "USDC 净变动");
+  $("return-leg").hidden = $("asset-arrow").hidden = !(swap && exchanged.length);
+  $("asset-arrow").textContent = n < 0n ? "→" : "←";
+  $("return-label").textContent = n < 0n ? t("Returned to the wallet", "兑换后收到") : t("Exchanged from", "兑换时付出");
+  $("return-amount").textContent = exchanged.map(displayAsset).join(" + ");
+  $("asset-exact").textContent = others.length ? t("Exact wallet movements: ", "其他代币的精确变动：") +
+    others.map(x => number(x.units, x.decimals, true) + " " + x.symbol).join(" · ") : "";
   $("opening-block").textContent = blockLabel(r.block - 1);
   $("closing-block").textContent = blockLabel(r.block);
   const other = $("others");
@@ -110,11 +133,10 @@ function render() {
     other.append(t("Other USDC activity in this block: ", "本区块还有其他 USDC 往来：") + number(b.other, 6, true) + " USDC · ");
     for (const item of b.others) other.append(link(short(item.hash), explorer + "/tx/" + item.hash), " ");
   }
-  if (b.residual && b.residual !== "0") other.append(t(" Unexplained difference ", " 尚未解释的差额 ") + number(b.residual, 6, true) + " USDC");
   other.hidden = !other.hasChildNodes();
+  $("remainder").textContent = b.residual == null ? "" :
+    t("Unexplained balance difference: ", "尚未解释的余额差额：") + number(b.residual, 6, true) + " USDC";
   $("facts").replaceChildren();
-  for (const asset of others) fact(n < 0n ? t("Asset received", "实际收到") : t("Asset sent", "实际付出"),
-    number(BigInt(asset.units) < 0n ? -BigInt(asset.units) : asset.units, asset.decimals) + " " + asset.symbol);
   if (r.externalUsdcPaid !== null) fact(t("External payment", "对外付款"), number(r.externalUsdcPaid) + " USDC");
   fact(t("Wallet’s network fee", "钱包支付的网络费"), r.ownGasWei == null ? t("Unavailable", "待核实") : number(r.ownGasWei, 18) + " ETH");
   const ens = $("ens-proof");
@@ -135,6 +157,7 @@ function clearResult() {
   controller = result = provider = null;
   phase = failure = "";
   $("result").hidden = $("continue-at").hidden = true;
+  $("evidence").open = false;
   $("run").disabled = false;
   status();
 }
@@ -143,7 +166,8 @@ function fillExample() {
   $("tx").value = sample.checks[0].hash;
 }
 $("example").onclick = () => { clearResult(); fillExample(); history.replaceState(null, "", requestURL()); };
-for (const id of ["name", "directory", "wallet", "tx"]) $(id).addEventListener("input", clearResult);
+for (const id of ["name", "directory", "wallet", "tx"]) $(id).addEventListener("input", () => { clearResult(); serviceLabel(); });
+$("name").addEventListener("invalid", () => { $("service-choice").open = true; });
 $("language").onclick = () => {
   lang = lang === "en" ? "zh" : "en";
   history.replaceState(null, "", requestURL());
@@ -216,3 +240,5 @@ for (const [id, key] of [["name", "agent"], ["wallet", "wallet"], ["tx", "tx"]])
   if (params.get(key)) $(id).value = params.get(key);
 $("directory").value = params.get("directory") === "1" ? "1" : "11155111";
 render();
+if (params.get("check") === "1" && addressInput($("wallet").value) && validHash($("tx").value))
+  $("request").requestSubmit();
