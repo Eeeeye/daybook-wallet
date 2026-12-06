@@ -109,6 +109,10 @@ export const messages = {
     "The available evidence is incomplete. These movements are excluded from payment totals.",
     "目前能查到的证据不完整，这笔已从收支汇总中排除。",
   ],
+  partialtotals: [
+    "Some transaction details are missing. Payment totals cover only fully checked entries.",
+    "部分交易明细暂缺，收支合计仅含已核对完整的记录。",
+  ],
   skipother: [
     "The wallet movements are shown individually without assigning a payment purpose.",
     "逐项显示能确认的资产变动，用途留待核对。",
@@ -310,7 +314,7 @@ export const extra = {
     "Why wasn’t my swap counted as income?",
     "为什么兑换没计入收入？",
   ],
-  askearn: ["How much did I earn?", "我有多少工作收入？"],
+  askreceived: ["How much came into this wallet?", "这个钱包一共收到多少？"],
   copysummary: ["Copy summary", "复制摘要"],
   copied: ["Copied", "已复制"],
   selectcopy: ["Select the summary above to copy it.", "可选中上方文字复制。"],

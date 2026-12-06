@@ -106,3 +106,81 @@ test("questions with an exact swap amount or fee cannot turn a period total into
     0,
   );
 });
+
+test("gross receipts, token-specific sources and evidenced wages remain distinct in a mixed wallet", () => {
+  const native = {
+    ...example.records[3],
+    hash: "0x" + "44".repeat(32),
+    from: example.studio,
+    to: example.wallet,
+    logs: [],
+    native: [],
+    nativeComplete: true,
+    value: "130740000000000",
+  };
+  const impostor = {
+    ...example.records[3],
+    hash: "0x" + "55".repeat(32),
+    logs: example.records[3].logs.map((log) => ({
+      ...log,
+      address: "0x" + "66".repeat(20),
+    })),
+    tokens: { ["0x" + "66".repeat(20)]: { symbol: "USDC", decimals: "6" } },
+  };
+  const records = journalRows(
+    { ...w, records: [...w.records, native, impostor] },
+    {},
+  );
+  for (const question of [
+    "这个月一共收到多少 USDC？",
+    "How much USDC did I receive?",
+  ]) {
+    const a = answerQuestion(question, records, "zh");
+    assert.match(a.text, /1,320 USDC/);
+    assert.doesNotMatch(a.text, /ETH|0x/);
+    assert.deepEqual(
+      new Set(a.hashes),
+      new Set([payment, example.records[0].hash]),
+    );
+  }
+  const ether = answerQuestion("我收了多少 ETH？", records, "zh");
+  assert.match(ether.text, /0\.00013074 ETH/);
+  assert.deepEqual(ether.hashes, [native.hash]);
+  assert.equal(
+    answerQuestion("我收了多少 USDT？", records, "zh").hashes.length,
+    0,
+  );
+  for (const symbol of ["DAI", "USDC.e"]) {
+    const absent = answerQuestion(
+      `这个月一共收到多少 ${symbol}？`,
+      records,
+      "zh",
+    );
+    assert.match(absent.text, /已载入记录中没有/);
+    assert.deepEqual(absent.hashes, []);
+  }
+  assert.match(
+    answerQuestion("HOW MUCH USDC DID I RECEIVE?", records, "en").text,
+    /1,320 USDC/,
+  );
+  const payroll = answerQuestion("这个月赚了多少工资？", records, "zh");
+  assert.match(payroll.text, /1,100 USDC/);
+  assert.deepEqual(payroll.hashes, [example.records[0].hash]);
+  const missing = records.map((e) =>
+    e.raw.hash === payment ? { ...e, kind: "partial" } : e,
+  );
+  const coverage = answerQuestion(
+    "How much USDC did I receive?",
+    missing,
+    "en",
+  );
+  assert.match(coverage.text, /1,240 USDC/);
+  assert.match(coverage.text, /transaction details are missing/);
+  const own = journalRows(w, {
+    [noteKey(w, payment)]: { category: "own", memo: "" },
+  });
+  assert.match(
+    answerQuestion("total incoming payments", own, "en").text,
+    /1,240 USDC/,
+  );
+});

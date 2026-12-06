@@ -125,7 +125,7 @@ export async function loadTransaction(chain, input, signal) {
   const [logs, firstTransferPage, traces] = await Promise.all([
     receiptLogs(chain, tx, base, url, signal),
     json(base + url + "/token-transfers", signal).catch(() => ({ items: [] })),
-    nativeTraces(base, hash, signal),
+    nativeTraces(chain, tx, base, signal),
   ]);
   const tokens = Array.isArray(firstTransferPage.items)
     ? firstTransferPage.items
@@ -190,26 +190,33 @@ export function rpcLogs(receipt, tx) {
     };
   });
 }
+async function transactionRpc(node, method, hash, signal) {
+  const limit = AbortSignal.timeout(6500);
+  const res = await fetch(node, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    signal: signal ? AbortSignal.any([signal, limit]) : limit,
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [hash] }),
+  });
+  if (!res.ok) throw Error("network");
+  const data = await res.json();
+  if (data.error || data.result == null) throw Error("network");
+  return data.result;
+}
 async function receiptLogs(chain, tx, base, url, signal) {
   for (const node of networks[chain].rpc) {
     try {
-      const limit = AbortSignal.timeout(6500);
-      const res = await fetch(node, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        signal: signal ? AbortSignal.any([signal, limit]) : limit,
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "eth_getTransactionReceipt",
-          params: [tx.hash],
-        }),
-      });
-      if (!res.ok) continue;
-      const data = await res.json();
-      if (data?.result) return rpcLogs(data.result, tx);
+      return rpcLogs(
+        await transactionRpc(
+          node,
+          "eth_getTransactionReceipt",
+          tx.hash,
+          signal,
+        ),
+        tx,
+      );
     } catch (e) {
       if (signal?.aborted || ["inconsistent", "large"].includes(e.message))
         throw e;
@@ -237,7 +244,77 @@ export function legacyTraces(data) {
     value: x.value,
   }));
 }
-async function nativeTraces(base, hash, signal) {
+// The trace tree binds ETH movements to a transaction and its block. A reverted
+// call also reverts every transfer made by its children.
+export function rpcTraces(frames, tx) {
+  if (!Array.isArray(frames) || !frames.length || frames.length > 5000)
+    throw Error("traces");
+  const byPath = new Map(),
+    result = [];
+  const blockHash = tx.block_hash || frames[0].blockHash;
+  if (!validHash(blockHash)) throw Error("traces");
+  for (const frame of frames) {
+    const path = frame.traceAddress;
+    if (
+      frame.transactionHash?.toLowerCase() !== tx.hash.toLowerCase() ||
+      frame.blockHash !== blockHash ||
+      Number(frame.blockNumber) !== Number(tx.block_number) ||
+      !Array.isArray(path) ||
+      !path.every((i) => Number.isSafeInteger(i) && i >= 0) ||
+      !Number.isSafeInteger(frame.subtraces) ||
+      frame.subtraces < 0 ||
+      frame.subtraces >= frames.length ||
+      byPath.has(path.join("/"))
+    )
+      throw Error("traces");
+    byPath.set(path.join("/"), frame);
+  }
+  const root = byPath.get("");
+  if (!root || Boolean(root.error) !== (tx.status === "error"))
+    throw Error("traces");
+  const pending = [{ frame: root, reverted: false }];
+  let visited = 0;
+  while (pending.length) {
+    const { frame, reverted } = pending.pop();
+    const failed = reverted || Boolean(frame.error);
+    visited++;
+    for (let i = 0; i < frame.subtraces; i++) {
+      const child = byPath.get([...frame.traceAddress, i].join("/"));
+      if (!child) throw Error("traces");
+      pending.push({ frame: child, reverted: failed });
+    }
+    if (frame === root || failed) continue;
+    const action = frame.action;
+    const type = frame.type === "call" ? action.callType : frame.type;
+    if (["delegatecall", "staticcall", "callcode"].includes(type)) continue;
+    if (!["call", "create", "suicide"].includes(type)) throw Error("traces");
+    const value = BigInt(type === "suicide" ? action.balance : action.value);
+    if (value === 0n) continue;
+    const from = lower(type === "suicide" ? action.address : action.from);
+    const to = lower(
+      type === "suicide"
+        ? action.refundAddress
+        : type === "create"
+          ? frame.result?.address
+          : action.to,
+    );
+    if (!from || !to || value < 0n) throw Error("traces");
+    result.push({
+      transaction_hash: tx.hash,
+      block_number: tx.block_number,
+      index: visited,
+      success: true,
+      type,
+      from,
+      to,
+      value: value.toString(),
+    });
+  }
+  if (visited !== frames.length) throw Error("traces");
+  return result;
+}
+async function nativeTraces(chain, tx, base, signal) {
+  const hash = tx.hash;
   try {
     return legacyTraces(
       await json(
@@ -247,13 +324,25 @@ async function nativeTraces(base, hash, signal) {
         signal,
       ),
     );
-  } catch {
-    return pages(
-      base,
-      "/transactions/" + hash + "/internal-transactions",
-      signal,
-    ).catch(() => null);
+  } catch (e) {
+    if (signal?.aborted) throw e;
   }
+  // The two explorer endpoints can time out together. Try an independent node.
+  for (const node of [...networks[chain].rpc].reverse()) {
+    try {
+      return rpcTraces(
+        await transactionRpc(node, "trace_transaction", hash, signal),
+        tx,
+      );
+    } catch (e) {
+      if (signal?.aborted) throw e;
+    }
+  }
+  return pages(
+    base,
+    "/transactions/" + hash + "/internal-transactions",
+    signal,
+  ).catch(() => null);
 }
 export async function recentHashes(chain, wallet, signal) {
   const address = getAddress(wallet),

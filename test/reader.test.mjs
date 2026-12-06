@@ -4,7 +4,7 @@ import demo from "../src/example.json" with { type: "json" };
 import real from "../src/mainnet.json" with { type: "json" };
 import { describe, networks } from "../src/ledger.mjs";
 import { investigate, trustedAdvice } from "../src/reader.mjs";
-import { compact, legacyTraces, rpcLogs } from "../src/network.mjs";
+import { compact, legacyTraces, rpcLogs, rpcTraces } from "../src/network.mjs";
 import { journalRows, statement } from "../src/statement.mjs";
 const row = describe(demo.records[3], demo.wallet),
   file = demo.discoverable;
@@ -114,6 +114,43 @@ test("failed trace retrieval cannot create phantom income; partial pages cannot 
     ],
   });
   assert.equal(compact(1, tx, [], [], traces).native.length, 0);
+});
+test("the fallback trace accepts a complete tree and discards reverted and delegated ETH", () => {
+  const tx = { hash: real.hash, block_number: real.block, status: "ok" };
+  const frame = {
+    type: "call",
+    transactionHash: real.hash,
+    blockHash: "0x" + "a".repeat(64),
+    blockNumber: real.block,
+    traceAddress: [],
+    subtraces: 0,
+    action: { from: real.from, to: real.to, callType: "call", value: "0xf" },
+  };
+  const tree = [
+    { ...frame, subtraces: 3 },
+    { ...frame, traceAddress: [0], subtraces: 1, error: "Reverted" },
+    { ...frame, traceAddress: [0, 0] },
+    {
+      ...frame,
+      traceAddress: [1],
+      action: { ...frame.action, callType: "delegatecall" },
+    },
+    { ...frame, traceAddress: [2] },
+  ];
+  const transfers = rpcTraces(tree.toReversed(), tx);
+  assert.deepEqual(
+    transfers.map((t) => [t.from, t.to, t.value]),
+    [[real.from, real.to, "15"]],
+  );
+  assert.throws(() => rpcTraces(tree.slice(0, -1), tx), /traces/);
+  assert.throws(
+    () => rpcTraces([frame, { ...frame, traceAddress: [1] }], tx),
+    /traces/,
+  );
+  assert.throws(
+    () => rpcTraces([{ ...frame, blockNumber: real.block + 1 }], tx),
+    /traces/,
+  );
 });
 test("complete RPC receipts keep bulk transfers beyond a single page and reject a different block", () => {
   const envelope = { hash: real.hash, block_number: real.block, status: "ok" };

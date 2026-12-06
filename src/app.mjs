@@ -357,7 +357,7 @@ function translators() {
       ? "askdeposit"
       : workspace.id === "real"
         ? "askexchanges"
-        : "askearn",
+        : "askreceived",
   );
   for (const el of document.querySelectorAll("[data-side]")) {
     el.textContent = tr(el.dataset.side === "sent" ? "sideout" : "sidein");
@@ -400,9 +400,12 @@ function overview() {
       esc(picked.symbol) +
       "</small>"
     : "0";
-  $("balance-foot").textContent = out
-    ? tr("networktotal") + " · " + quantity(stats.fee, 18, 12) + " ETH"
-    : tr("excludes");
+  const incomplete = current.some((e) => e.kind === "partial");
+  $("balance-foot").textContent = incomplete
+    ? tr("partialtotals")
+    : out
+      ? tr("networktotal") + " · " + quantity(stats.fee, 18, 12) + " ETH"
+      : tr("excludes");
   $("break-bars").hidden = !picked;
   $("break-bars").innerHTML = slices
     .map(
@@ -485,6 +488,7 @@ function overview() {
         ? "另付网络费 " + quantity(stats.fee, 18, 18) + " ETH。"
         : "Network fees paid totaled " + quantity(stats.fee, 18, 18) + " ETH.",
     );
+  if (incomplete) fragments.push(tr("partialtotals"));
   $("summary-text").textContent = fragments.join(lang === "zh" ? "" : " ");
   $("copy-status").textContent = "";
 }

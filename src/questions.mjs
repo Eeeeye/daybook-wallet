@@ -1,10 +1,26 @@
 import { quantity } from "./ledger.mjs";
 import { paymentsMatching, readReference, withinReference } from "./match.mjs";
 import { statement } from "./statement.mjs";
+import { text } from "./words.mjs";
 
 // A small example-based intent classifier selects read-only accounting tools.
 // Question text stays in the browser. Monetary facts always come from journal rows.
 const examples = {
+  received: [
+    "how much money did I receive",
+    "how much came into this wallet",
+    "total incoming payments",
+    "show my deposits",
+    "what arrived in my wallet",
+    "how much was transferred to me",
+    "一共收到多少钱",
+    "这个月总共收了多少",
+    "这个钱包一共收到多少",
+    "别人转进来多少",
+    "到账总额",
+    "收款合计",
+    "查一下总入账金额",
+  ],
   work: [
     "how much did I earn",
     "was this deposit salary",
@@ -21,6 +37,9 @@ const examples = {
     "打工挣了多少",
     "哪些是劳动所得",
     "收到多少薪水",
+    "这个月赚了多少工资",
+    "工资收入总额",
+    "工资发了多少",
   ],
   reimbursement: [
     "which transfers were reimbursements",
@@ -97,7 +116,7 @@ const examples = {
   ],
 };
 const ignore = new Set(
-  "a an the which did do i me my is was this what how much these have were for of in it from actually went on just has been are that".split(
+  "a an the which did do i me my is was this what how much these have were for of in it from actually went on just has been are that usdc usdt eth weth wbtc".split(
     " ",
   ),
 );
@@ -154,6 +173,35 @@ export function intent(input) {
 }
 const money = (n, asset) =>
   quantity(n, asset.decimals, asset.decimals) + " " + asset.symbol;
+const canonicalSymbols = new Set(["USDC", "USDT", "ETH", "WETH", "WBTC"]);
+const questionWords = new Set(
+  Object.values(examples)
+    .flat()
+    .join(" ")
+    .toUpperCase()
+    .match(/[A-Z]+/g),
+);
+function requestedSymbols(input, rows) {
+  const available = new Set(canonicalSymbols);
+  for (const row of rows)
+    for (const asset of row.changes)
+      available.add(asset.symbol.split(" · ")[0].toUpperCase());
+  const names = input.match(/[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*/gi) || [];
+  return new Set(
+    names
+      .filter((name) => {
+        const upper = name.toUpperCase();
+        if (available.has(upper)) return true;
+        // An explicit ticker with no entries must yield an empty result.
+        return (
+          /^[A-Z][A-Z0-9]+(?:[._-][a-zA-Z0-9]+)*$/.test(name) &&
+          !questionWords.has(upper) &&
+          !ignore.has(name.toLowerCase())
+        );
+      })
+      .map((name) => name.toUpperCase()),
+  );
+}
 export function answerQuestion(input, rows, lang) {
   const zh = lang === "zh",
     t = (en, cn) => (zh ? cn : en);
@@ -162,10 +210,14 @@ export function answerQuestion(input, rows, lang) {
     hashes: evidence.map((e) => e.raw.hash),
     pending: pending?.raw.hash || "",
   });
-  const amountSpecified =
-    /(?:\d[\d.,]*\s*(?:USDC|USDT|ETH|WETH|WBTC)|(?:USDC|USDT|ETH|WETH|WBTC)\s*\d)/i.test(
-      input,
-    );
+  const symbols = requestedSymbols(input, rows);
+  const amountSpecified = [...symbols].some((name) => {
+    const token = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(
+      "(?:\\d[\\d.,]*\\s*" + token + "|" + token + "\\s*\\d)",
+      "i",
+    ).test(input);
+  });
   const label =
     intent(input) ||
     (amountSpecified && /(?:what was|这笔|那笔|什么用途|哪来)/i.test(input)
@@ -174,8 +226,8 @@ export function answerQuestion(input, rows, lang) {
   if (!label)
     return answer(
       t(
-        "I can look up work income, reimbursements, spending, fees, swaps and unresolved deposits. What would you like to check?",
-        "可以查工作收入、报销、支出、网络费、兑换和待核对来款。你想查哪一项？",
+        "I can look up incoming payments, work income, reimbursements, spending, fees, swaps and unresolved deposits. What would you like to check?",
+        "可以查总收款、工作收入、报销、支出、网络费、兑换和待核对来款。你想查哪一项？",
       ),
     );
   let ref;
@@ -185,8 +237,8 @@ export function answerQuestion(input, rows, lang) {
     } catch {
       return answer(
         t(
-          "Give me one exact amount and token to match.",
-          "可以用一个准确金额和币种来核对。",
+          "For an exact match, give one amount in ETH, WETH, USDC, USDT or WBTC.",
+          "精确匹配支持 ETH、WETH、USDC、USDT 和 WBTC，请提供其中一个币种和一个金额。",
         ),
       );
     }
@@ -235,7 +287,7 @@ export function answerQuestion(input, rows, lang) {
   }
   if (
     amountSpecified &&
-    ["work", "reimbursement", "review", "spent"].includes(label)
+    ["received", "work", "reimbursement", "review", "spent"].includes(label)
   ) {
     const matched = paymentsMatching(
       ref,
@@ -378,38 +430,76 @@ export function answerQuestion(input, rows, lang) {
     );
   }
   const spent = label === "spent",
-    amounts = [];
-  for (const p of (spent ? totals.spending : totals.parts).values()) {
-    const n = spent ? p.expense + p.personal + p.unknown : p[label];
+    received = label === "received",
+    cashFlow = spent || received;
+  const inScope = (asset) => {
+    if (!symbols.size) return true;
+    const base = asset.symbol.split(" · ")[0].toUpperCase();
+    return (
+      symbols.has(base) &&
+      (!canonicalSymbols.has(base) || asset.symbol === base)
+    );
+  };
+  const amounts = [];
+  for (const p of cashFlow ? totals.amounts : totals.parts.values()) {
+    if (!inScope(p)) continue;
+    const n = cashFlow ? p[spent ? "sent" : "received"] : p[label];
     if (n > 0n) amounts.push(money(n, p));
   }
-  const sources = rows.filter((e) =>
-    spent
-      ? e.kind === "sent" && e.category !== "own"
-      : e.kind === "received" &&
-        (e.verified ? e.verified[label] > 0n : e.category === label),
+  const sources = rows.filter(
+    (e) =>
+      e.kind === (spent ? "sent" : "received") &&
+      e.category !== "own" &&
+      (spent ? e.outgoing : e.incoming).some(inScope) &&
+      (cashFlow ||
+        (e.verified ? e.verified[label] > 0n : e.category === label)),
   );
+  if (cashFlow) {
+    const coverage = rows.some((e) => e.kind === "partial")
+      ? (zh ? "" : " ") + text("partialtotals", lang)
+      : "";
+    const subject = spent
+      ? t("Payments sent", "支出")
+      : t("Payments received", "收款");
+    if (amounts.length)
+      return answer(
+        t(
+          subject +
+            " in the loaded entries totaled " +
+            amounts.join(" + ") +
+            ".",
+          "已载入记录的" + subject + "合计 " + amounts.join("、") + "。",
+        ) + coverage,
+        sources,
+      );
+    const requested = [...symbols].join(zh ? "、" : " / ");
+    return answer(
+      t(
+        "No " +
+          (requested ? requested + " " : "") +
+          (spent ? "outgoing" : "incoming") +
+          " payments in the loaded entries.",
+        "已载入记录中没有" +
+          (requested ? " " + requested + " " : "") +
+          subject +
+          "。",
+      ) + coverage,
+    );
+  }
   const heading =
     label === "work"
       ? t("Work income recorded", "已确认用途的工作收入")
-      : label === "reimbursement"
-        ? t("Reimbursements recorded", "已记入的报销")
-        : t("Payments sent", "转出的款项");
+      : t("Reimbursements recorded", "已记入的报销");
   const nothing =
     label === "work"
       ? t(
           "No work income has been identified in these entries.",
           "这些记录中还没有认定为工作收入的款项。",
         )
-      : label === "reimbursement"
-        ? t(
-            "No reimbursement has been identified in these entries.",
-            "这些记录中还没有认定为报销的款项。",
-          )
-        : t(
-            "There are no outgoing payments in these entries.",
-            "这些记录中没有转出款项。",
-          );
+      : t(
+          "No reimbursement has been identified in these entries.",
+          "这些记录中还没有认定为报销的款项。",
+        );
   return answer(
     amounts.length
       ? heading +
