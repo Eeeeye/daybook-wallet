@@ -233,6 +233,28 @@ try {
       await page.locator("html").getAttribute("lang"),
       lang === "en" ? "zh-CN" : "en",
     );
+    await page.goto(site.url + "?lang=" + lang + "&view=deposits&compare=1");
+    await page.locator(".compare-grid").waitFor();
+    assert.equal(
+      await page.locator("#activity-inspector").evaluate((d) => d.open),
+      true,
+    );
+    await page.goto(site.url + "?lang=" + lang + "&view=real&proof=pool");
+    assert.equal(
+      await page.locator("#chain-proof").evaluate((d) => d.open),
+      true,
+    );
+    await page.locator("[data-factory]").first().waitFor();
+    await page.goto(
+      site.url + "?lang=" + lang + "&agent=daybook-journal.eth&chain=11155111",
+    );
+    await page.locator("#import-dialog[open]").waitFor();
+    assert.equal(
+      await page.locator("#lookup").inputValue(),
+      "daybook-journal.eth",
+    );
+    assert.equal(await page.locator("#chain").inputValue(), "11155111");
+    assert.equal(await page.locator("#discover-journal").isHidden(), true);
     assert.deepEqual(errors, []);
     console.log(
       "PASS",

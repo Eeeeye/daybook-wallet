@@ -25,6 +25,20 @@ The question box uses a small bilingual example-based classifier in the browser 
 - **Signed purpose.** A cooperating payer can publish an HTTPS service card containing its ENS `name` and a Daybook-specific `daybook.receipts` directory on that origin. A file named after the transaction hash contains `{ message, signature }`. Daybook checks the EIP-712 signature, chain, transaction, recipient, token, transferred amount and two line items. A missing or conflicting document leaves the transfer open for review. [Receipt search](src/reader.mjs) · [Signing schema](src/advice.mjs)
 - **Uniswap.** A verified exchange must include a swap event from a pool whose address is independently derived from the chain's official v2 or v3 factory, and wallet movements connected to the pool. The product reconstructs historical execution from the receipt. [Pool and wallet accounting](src/ledger.mjs) · [Uniswap's published example transaction](https://developers.uniswap.org/docs/ecosystem/subgraphs/guides/v3-query-examples) · [Developer feedback](FEEDBACK.md)
 
+### Verify the Uniswap integration
+
+| What to inspect | Evidence |
+| --- | --- |
+| Derive the pool from the factory, tokens and fee | [Factory and pool derivation](https://github.com/Eeeeye/daybook-wallet/blob/2cc77b352bbce8a4611ed01448c5c8e358ba503a/src/ledger.mjs#L65-L81) · [Match the receipt emitter](https://github.com/Eeeeye/daybook-wallet/blob/2cc77b352bbce8a4611ed01448c5c8e358ba503a/src/ledger.mjs#L138-L164) |
+| Follow the wallet’s assets and wrapping events into the pool | [Wallet movements](https://github.com/Eeeeye/daybook-wallet/blob/2cc77b352bbce8a4611ed01448c5c8e358ba503a/src/ledger.mjs#L194-L243) |
+| Read the historical factory and confirm the emitting pool at the same block | [Pinned RPC calls and receipt checks](https://github.com/Eeeeye/daybook-wallet/blob/2cc77b352bbce8a4611ed01448c5c8e358ba503a/src/network.mjs#L282-L341) · [Mainnet v3 factory](https://etherscan.io/address/0x1f98431c8ad98523631ae4a59f267346ea31f984) · [WBTC/WETH 0.05% pool](https://etherscan.io/address/0x4585fe77225b41b697c938b018e2ac67ac5a20c0) |
+
+### Locate a journal through ENS
+
+Enter an ENS name under **Open wallet or transaction**, select its network and choose **Verify this ENS name**, then **Find this name’s journal**. Daybook reads the name's address and ENSIP-26 `agent-endpoint[web]` at a single block. It checks the name inside the published service card and displays a link to the journal on that same HTTPS origin. This lets the owner move the service and lets a reader verify where the name leads.
+
+The project’s service card is published at [agent.json](https://eeeeye.github.io/daybook-wallet/agent.json). The intended Sepolia name is `daybook-journal.eth`. Registration and record publication require the name owner's wallet. To activate the card, register the name, set its ETH address to the operator's address and set its `agent-endpoint[web]` text record to the card URL. The live lookup displays the result from ENS, including an unresolved name or a missing service record. [Verify the Sepolia name](https://eeeeye.github.io/daybook-wallet/?lang=en&agent=daybook-journal.eth&chain=11155111) · [ENS Sepolia app](https://sepolia.app.ens.domains/) · [ENSIP-26](https://docs.ens.domains/ensip/26/)
+
 ## Data and scope
 
 The six-entry example, the two payers and their receipts are fictional. Their signatures are checked in the browser. The real-trade workspace contains a public Ethereum receipt and supports live refresh. The ENS lookup is live. The project's example issuers have no on-chain registration. Real issuer discovery supports a single-token ERC-20 payment with one sending address and a compatible directory published by that payer. A forward-confirmed ENS name identifies the address that currently controls the record. Payment purpose needs separate evidence.

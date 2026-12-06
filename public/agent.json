@@ -1,0 +1,8 @@
+{
+  "name": "daybook-journal.eth",
+  "description": "A read-only wallet reconciliation assistant. Inspect payments, group senders, check Uniswap swaps and verify payment evidence in the browser.",
+  "daybook": {
+    "protocol": "wallet-journal/1",
+    "journal": "./"
+  }
+}

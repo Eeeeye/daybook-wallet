@@ -69,6 +69,34 @@ export function trustedAdvice(entry, advice, signer) {
     throw Error("mismatch");
   return { signer: source, advice };
 }
+
+// Discover the read-only journal advertised by a name. The service card and
+// the application it advertises must share the HTTPS origin selected in ENS.
+export async function discoverJournal(
+  input,
+  chain,
+  { endpoint = issuerEndpoint, read = readSmall } = {},
+) {
+  const owner = await endpoint(input, chain);
+  if (
+    !lower(owner.address) ||
+    /^0x0{40}$/i.test(owner.address) ||
+    !owner.endpoint
+  )
+    throw Error("nodirectory");
+  const origin = publicURL(owner.endpoint);
+  const card = await read(origin.href, AbortSignal.timeout(6500));
+  if (
+    card?.name !== owner.name ||
+    card.daybook?.protocol !== "wallet-journal/1" ||
+    typeof card.daybook.journal !== "string"
+  )
+    throw Error("nodirectory");
+  const journal = publicURL(card.daybook.journal, origin);
+  if (journal.origin !== origin.origin || journal.search || journal.hash)
+    throw Error("issuer");
+  return { ...owner, card: origin.href, journal: journal.href };
+}
 // A Daybook issuer advertises its receipt directory using an ENSIP-26 web endpoint.
 export async function investigate(
   entry,

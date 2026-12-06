@@ -1,4 +1,19 @@
 export const messages = {
+  discoverjournal: ["Find this name’s journal", "查看这个 ENS 名称发布的账本"],
+  discoveringjournal: [
+    "Reading the service record and checking its published journal…",
+    "正在读取 ENS 服务记录并核对它发布的账本…",
+  ],
+  openjournal: ["Open the named journal", "打开此名称发布的账本"],
+  journalnotfound: [
+    "This name has no matching Daybook journal service.",
+    "未找到与此名称匹配的 Daybook 账本服务。",
+  ],
+  journalchanged: [
+    "The name or service has changed. Verify the name again.",
+    "名称或服务记录已有变化，请重新核验此名称。",
+  ],
+  servicecard: ["Service card", "服务说明"],
   title: ["Wallet journal", "钱包账本"],
   skip: ["Skip to activity", "跳至交易记录"],
   import: ["Open wallet or transaction", "打开钱包或交易"],

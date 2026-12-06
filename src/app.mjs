@@ -20,7 +20,7 @@ import { checkAdvice } from "./advice.mjs";
 import { categories, journalRows, noteKey, statement } from "./statement.mjs";
 import { ensIdentity, loadTransaction, verifyPoolAtTrade } from "./network.mjs";
 import { readWalletPage } from "./wallet.mjs";
-import { investigate } from "./reader.mjs";
+import { discoverJournal, investigate } from "./reader.mjs";
 import { matchReference } from "./match.mjs";
 import { answerQuestion } from "./questions.mjs";
 import { text } from "./words.mjs";
@@ -302,12 +302,15 @@ function periodList() {
     .sort()
     .reverse();
 }
-function relocate() {
+function relocate(newWorkspace = false) {
   try {
     const url = new URL(location.href);
     url.searchParams.set("lang", lang);
     url.searchParams.set("view", workspace.id);
     if (!workspace.example) url.searchParams.delete("ask");
+    if (newWorkspace)
+      for (const key of ["compare", "proof", "agent", "chain", "ask"])
+        url.searchParams.delete(key);
     history.replaceState(null, "", url);
   } catch {}
 }
@@ -330,7 +333,7 @@ function activate(w) {
   $("question").value = "";
   $("ask-progress").textContent = "";
   $("ask-investigate").disabled = false;
-  relocate();
+  relocate(true);
   render();
 }
 async function enrichNames(w) {
@@ -1414,6 +1417,10 @@ function resetPreview() {
   $("name-result").hidden = true;
   $("name-result").textContent = "";
   $("verify-name").disabled = false;
+  $("discover-journal").hidden = true;
+  $("discover-journal").disabled = false;
+  $("journal-result").hidden = true;
+  $("journal-result").textContent = "";
   $("verify-name").hidden =
     mode !== "wallet" ||
     !$("lookup").value.trim().toLowerCase().endsWith(".eth");
@@ -1459,6 +1466,7 @@ $("viewpoint").addEventListener("input", () => {
   status("lookup-status", "");
 });
 $("verify-name").addEventListener("click", async () => {
+  resetPreview();
   const run = ++previewRun,
     input = $("lookup").value.trim(),
     chain = Number($("chain").value);
@@ -1469,6 +1477,8 @@ $("verify-name").addEventListener("click", async () => {
     const info = await ensIdentity(input, chain);
     if (run !== previewRun) return;
     namePreview = { input, info };
+    $("discover-journal").hidden = false;
+    $("journal-result").hidden = true;
     status(
       "name-result",
       info.name +
@@ -1487,8 +1497,49 @@ $("verify-name").addEventListener("click", async () => {
     if (run === previewRun) $("verify-name").disabled = false;
   }
 });
+$("discover-journal").addEventListener("click", async () => {
+  const current = namePreview;
+  if (!current) return;
+  const run = ++previewRun,
+    button = $("discover-journal"),
+    result = $("journal-result");
+  button.disabled = true;
+  result.hidden = false;
+  status("journal-result", tr("discoveringjournal"));
+  try {
+    const found = await discoverJournal(current.info.name, current.info.chain);
+    if (run !== previewRun) return;
+    if (found.address !== current.info.address) throw Error("mismatch");
+    result.innerHTML =
+      link(found.journal, tr("openjournal")) +
+      " · " +
+      link(found.card, tr("servicecard")) +
+      " · " +
+      esc(networks[current.info.chain].name) +
+      " · " +
+      esc(tr("block")) +
+      " " +
+      esc(found.block);
+  } catch (error) {
+    if (run === previewRun)
+      status(
+        "journal-result",
+        ["nodirectory", "noadvice", "unresolved"].includes(error.message)
+          ? tr("journalnotfound")
+          : ["mismatch", "issuer"].includes(error.message)
+            ? tr("journalchanged")
+            : errorText(error),
+        true,
+      );
+  } finally {
+    if (run === previewRun) button.disabled = false;
+  }
+});
 $("cancel-import").addEventListener("click", () => $("import-dialog").close());
-$("import-dialog").addEventListener("close", endLookup);
+$("import-dialog").addEventListener("close", () => {
+  endLookup();
+  resetPreview();
+});
 $("chain").addEventListener("change", () => {
   endLookup();
   status("lookup-status", "");
@@ -1635,6 +1686,7 @@ render();
 const shared = query.get("view") || "",
   txView = /^tx-(1|11155111)-(0x[0-9a-f]{64})-(0x[0-9a-f]{40})$/i.exec(shared);
 const walletView = /^wallet-(1|11155111)-(0x[0-9a-f]{40})$/i.exec(shared);
+const agentName = query.get("agent") || "";
 if (
   location.protocol !== "file:" &&
   workspace === sample &&
@@ -1647,6 +1699,14 @@ if (
   $("lookup").value = match[2];
   if (txView) $("viewpoint").value = match[3];
   $("import-form").requestSubmit();
+} else if (
+  agentName.length <= 255 &&
+  agentName.toLowerCase().endsWith(".eth")
+) {
+  openImport();
+  $("chain").value = query.get("chain") === "11155111" ? "11155111" : "1";
+  $("lookup").value = agentName;
+  resetPreview();
 } else if (workspace.mode) {
   enrichNames(workspace);
 } else if (workspace.example && query.get("ask") === "deposit") {

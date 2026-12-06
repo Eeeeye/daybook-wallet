@@ -62,6 +62,10 @@ const narrate = (await fs.readFile(path.join(root, "src/narrate.html"), "utf8"))
   .replace("./assets/voice.js", "./assets/" + voiceName)
   .replace("./assets/app.css", "./assets/" + cssName);
 await fs.writeFile(path.join(output, "narrate.html"), narrate);
+await fs.copyFile(
+  path.join(root, "public/agent.json"),
+  path.join(output, "agent.json"),
+);
 for (const f of await fs.readdir(assets))
   if (
     /^(?:app|voice)-[a-f0-9]{12}\.(js|css)$/.test(f) &&

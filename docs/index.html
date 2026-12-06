@@ -27,7 +27,7 @@
     />
     <title>Daybook — Wallet journal</title>
     <link rel="stylesheet" href="./assets/app-71c55a46a6f0.css" />
-    <script defer src="./assets/app-17d9393ccf9f.js"></script>
+    <script defer src="./assets/app-03ce22495cf0.js"></script>
   </head>
   <body>
     <a class="skip" href="#activity" data-t="skip">Skip to activity</a>
@@ -328,6 +328,21 @@
           <p
             class="status name-result"
             id="name-result"
+            role="status"
+            hidden
+          ></p>
+          <button
+            id="discover-journal"
+            class="inline-link"
+            type="button"
+            data-t="discoverjournal"
+            hidden
+          >
+            Find this name’s journal
+          </button>
+          <p
+            id="journal-result"
+            class="status name-result"
             role="status"
             hidden
           ></p>

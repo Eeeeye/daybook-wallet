@@ -120,7 +120,12 @@ export function issuerEndpoint(input, chain = 1, observe = atResolver) {
       record(call, name, "addr"),
       record(call, name, "text", ["agent-endpoint[web]"]),
     ]);
-    if (!a.value || a.resolver !== t.resolver) throw Error("mismatch");
+    if (
+      !lower(a.value) ||
+      lower(a.value) === lower(ZeroAddress) ||
+      a.resolver !== t.resolver
+    )
+      throw Error("mismatch");
     return {
       name,
       address: lower(a.value),

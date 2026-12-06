@@ -3,11 +3,61 @@ import assert from "node:assert/strict";
 import demo from "../src/example.json" with { type: "json" };
 import real from "../src/mainnet.json" with { type: "json" };
 import { describe, networks } from "../src/ledger.mjs";
-import { investigate, trustedAdvice } from "../src/reader.mjs";
+import { discoverJournal, investigate, trustedAdvice } from "../src/reader.mjs";
+import journalCard from "../public/agent.json" with { type: "json" };
 import { compact, legacyTraces, rpcLogs, rpcTraces } from "../src/network.mjs";
 import { journalRows, statement } from "../src/statement.mjs";
 const row = describe(demo.records[3], demo.wallet),
   file = demo.discoverable;
+test("ENS discovery opens the journal on the origin published by the named agent", async () => {
+  const profile = {
+    name: journalCard.name,
+    address: file.signer,
+    chain: 11155111,
+    block: 123456,
+    endpoint: "https://eeeeye.github.io/daybook-wallet/agent.json",
+  };
+  const endpoint = async (name, chain) => {
+    assert.equal(name, profile.name);
+    assert.equal(chain, profile.chain);
+    return profile;
+  };
+  const read = async (location) => {
+    assert.equal(location, profile.endpoint);
+    return journalCard;
+  };
+  const agent = await discoverJournal(profile.name, profile.chain, {
+    endpoint,
+    read,
+  });
+  assert.equal(agent.journal, "https://eeeeye.github.io/daybook-wallet/");
+  assert.equal(agent.block, profile.block);
+  for (const bad of [
+    { ...journalCard, name: "other.eth" },
+    {
+      ...journalCard,
+      daybook: {
+        ...journalCard.daybook,
+        journal: "https://different.example/",
+      },
+    },
+  ]) {
+    await assert.rejects(
+      discoverJournal(profile.name, profile.chain, {
+        endpoint,
+        read: async () => bad,
+      }),
+      /issuer|nodirectory/,
+    );
+  }
+  await assert.rejects(
+    discoverJournal(profile.name, profile.chain, {
+      endpoint: async () => ({ ...profile, address: "0x" + "0".repeat(40) }),
+      read,
+    }),
+    /nodirectory/,
+  );
+});
 const resolver = {
   identity: async () => ({
     confirmed: true,
