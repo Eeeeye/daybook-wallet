@@ -37,8 +37,8 @@
   {
     "start": 137,
     "end": 163,
-    "title": "Follow the evidence",
-    "en": "To look up an account, I can also enter an ENS name. This live result shows the resolved address, network and block. For a supporting payer, the assistant can follow its ENS service record to look for a signed receipt. When evidence is missing, the payment stays open. You can try Daybook with any public Ethereum wallet, without signing in.",
-    "zh": "查钱包时也可以输入 ENS 名称。这里的实时结果会给出解析到的地址、网络和区块。如果付款方公布了收据服务，助手可以沿 ENS 记录去找签名收据。缺少证据，账目就保留为待核对。输入公开以太坊地址，任何人都能直接试玩。"
+    "title": "Find Daybook by name",
+    "en": "I can find this journal by name. On Sepolia, I enter daybook-journal dot eth. ENS gives me the owner's address and the block I can check. I choose Find this name’s journal. Daybook reads the service address the owner published and checks the name on its service card. Here’s the journal. I can open those two real deposits again, without connecting a wallet.",
+    "zh": "记得名字，就能找到账本。我在 Sepolia 输入 daybook-journal.eth。ENS 会显示所有者的钱包地址和查询区块。点「查看这个 ENS 名称发布的账本」，Daybook 就会读取所有者公布的服务地址，核对服务卡上的名字。打开账本，刚才那两笔真实来款就在这里。整个过程不用连接钱包。"
   }
 ]

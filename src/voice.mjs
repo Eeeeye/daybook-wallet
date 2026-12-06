@@ -12,7 +12,7 @@ const titles = [
   "查找同一个付款人",
   "查明款项用途",
   "解释一笔真实兑换",
-  "沿 ENS 查证",
+  "用 ENS 名称找到 Daybook",
 ];
 const clock = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");

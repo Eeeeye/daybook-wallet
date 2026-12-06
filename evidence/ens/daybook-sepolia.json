@@ -1,0 +1,38 @@
+{
+  "name": "daybook-journal.eth",
+  "network": "Sepolia",
+  "chainId": 11155111,
+  "owner": "0x8FA6532A2573E0D25506B600806ea30f934A3F6F",
+  "resolver": "0x6b4F537d7ec00eba8C273f5fd1916E39b0a8D76a",
+  "universalResolver": "0xeeeeeeee14d718c2b47d9923deab1335e144eeee",
+  "registrar": "0xf633e7fc17e2bbe0d0965d18ec1821dcb754a3d3",
+  "registrationToken": "0x240b0316df57887dbbe58b586508b19e633a14aa",
+  "prepare": {
+    "transaction": "0x7ef096ad234bf841eea0bd3c24611d421b6492aac60c24cc1afc3a4ecdab638f",
+    "status": "success",
+    "block": 12281934,
+    "time": "2026-12-06T11:13:24Z",
+    "approvedTestUSDC": "8.165611"
+  },
+  "registration": {
+    "transaction": "0xbc1c3a6c3d8d4e4ecf27aaf44628ac163a6046ba9e119c2b597651c293d28b8b",
+    "status": "success",
+    "block": 12281940,
+    "time": "2026-12-06T11:14:48Z",
+    "durationSeconds": 31557600,
+    "paidTestUSDC": "8.005501"
+  },
+  "serviceRecord": {
+    "key": "agent-endpoint[web]",
+    "transaction": "0x0066d1ca8cd6390e1687983ecaa1c897e674b46307aa27db1d4ccdb3611680ba",
+    "status": "success",
+    "block": 12281959,
+    "blockHash": "0x23a35bb4c9b47e73c22e966dbf872257a886cf6fa42a024e98a33ec6182443c5",
+    "logIndex": 19,
+    "time": "2026-12-06T11:19:00Z",
+    "previousBlock": 12281958,
+    "previousValue": "",
+    "value": "https://eeeeye.github.io/daybook-wallet/agent.json"
+  },
+  "publishedJournal": "https://eeeeye.github.io/daybook-wallet/"
+}

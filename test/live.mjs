@@ -3,6 +3,7 @@ import { chromium } from "playwright-core";
 import real from "../src/mainnet.json" with { type: "json" };
 import deposits from "../src/deposits.json" with { type: "json" };
 import v2Report from "../evidence/uniswap/mainnet-v2.json" with { type: "json" };
+import journal from "../evidence/ens/daybook-sepolia.json" with { type: "json" };
 import { testSite } from "./site.mjs";
 
 const site = await testSite(process.argv[2]);
@@ -41,6 +42,45 @@ try {
     /0x2222222222222222222222222222222222222222.*Block [0-9]+/i,
   );
   console.log("PASS live ENS forward record and block");
+  const named = await browser.newPage({ locale: "en-US" });
+  const params = new URLSearchParams({
+    lang: "en",
+    agent: journal.name,
+    chain: String(journal.chainId),
+  });
+  await named.goto(site.url + "?" + params);
+  assert.equal(await named.locator("#lookup").inputValue(), journal.name);
+  assert.equal(
+    await named.locator("#chain").inputValue(),
+    String(journal.chainId),
+  );
+  await named.getByRole("button", { name: "Verify this ENS name" }).click();
+  await named.locator("#discover-journal").waitFor({ timeout: 45000 });
+  const identity = await named.locator("#name-result").innerText();
+  assert.ok(
+    identity.toLowerCase().includes(journal.owner.toLowerCase()),
+    identity,
+  );
+  assert.match(identity, /Sepolia · Block \d+/);
+  await named.locator("#discover-journal").click();
+  const journalLink = named.getByRole("link", {
+    name: "Open the named journal",
+  });
+  await journalLink.waitFor({ timeout: 45000 });
+  const cardLink = named.getByRole("link", { name: "Service card" });
+  assert.equal(await cardLink.getAttribute("href"), journal.serviceRecord.value);
+  assert.equal(await journalLink.getAttribute("href"), journal.publishedJournal);
+  const [destination] = await Promise.all([
+    named.waitForEvent("popup"),
+    journalLink.click(),
+  ]);
+  await destination.waitForURL(journal.publishedJournal);
+  await destination.getByRole("heading", { name: "Wallet journal" }).waitFor();
+  await destination.close();
+  await named.close();
+  console.log(
+    "PASS Sepolia judge link, live journal discovery and public destination",
+  );
   await page.locator('[data-mode="tx"]').click();
   await page.locator("#lookup").fill(real.hash);
   await page.locator("#go").click();
