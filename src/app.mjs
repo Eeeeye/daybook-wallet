@@ -137,6 +137,8 @@ const inspector = mountInspector({
     current,
     period,
     lang,
+    chain: workspace.chain,
+    wallet: workspace.wallet,
     periodText: $("period").selectedOptions[0]?.textContent || tr("alltime"),
     name: displayName,
     alias: aliasFor,
@@ -309,7 +311,7 @@ function relocate(newWorkspace = false) {
     url.searchParams.set("view", workspace.id);
     if (!workspace.example) url.searchParams.delete("ask");
     if (newWorkspace)
-      for (const key of ["compare", "proof", "agent", "chain", "ask"])
+      for (const key of ["compare", "proof", "agent", "chain", "ask", "review"])
         url.searchParams.delete(key);
     history.replaceState(null, "", url);
   } catch {}
@@ -433,6 +435,9 @@ function translators() {
     b.setAttribute("aria-pressed", String(filter === b.dataset.filter));
   }
   $("example-mainnet").hidden = workspace.id === "real";
+  $("open-review").hidden = workspace.example;
+  $("open-review").textContent =
+    lang === "zh" ? "核对这期账单" : "Check this statement";
   $("compare-example").hidden = workspace.id === "deposits";
   $("compare-example").href = "?lang=" + lang + "&view=deposits";
   $("case-wallet").hidden = workspace.id !== "deposits";
@@ -1610,10 +1615,15 @@ $("import-form").addEventListener("submit", async (ev) => {
     const w = { id, chain, wallet, name, records, mode: which, ...pageState };
     imports = [w, ...imports.filter((x) => x.id !== id)].slice(0, 4);
     const persisted = write("imports", imports);
+    const entryUrl = new URL(location.href).searchParams;
+    const reopenReview =
+      entryUrl.get("review") === "1" &&
+      entryUrl.get("view")?.toLowerCase() === id;
     $("import-dialog").close();
     activate(w);
     enrichNames(w);
     window.scrollTo(0, 0);
+    if (reopenReview) inspector.openReview();
     if (!persisted) toast(tr("sessiononly"));
     else if (w.partial) toast(tr("partialload"));
   } catch (e) {
@@ -1687,6 +1697,7 @@ const shared = query.get("view") || "",
   txView = /^tx-(1|11155111)-(0x[0-9a-f]{64})-(0x[0-9a-f]{40})$/i.exec(shared);
 const walletView = /^wallet-(1|11155111)-(0x[0-9a-f]{40})$/i.exec(shared);
 const agentName = query.get("agent") || "";
+const reviewRequested = query.get("review") === "1";
 if (
   location.protocol !== "file:" &&
   workspace === sample &&
@@ -1709,9 +1720,12 @@ if (
   resetPreview();
 } else if (workspace.mode) {
   enrichNames(workspace);
+  if (reviewRequested) inspector.openReview();
 } else if (workspace.example && query.get("ask") === "deposit") {
   $("statement-note").open = true;
   submitQuestion(tr("askdeposit"));
+} else if (reviewRequested && !workspace.example) {
+  inspector.openReview();
 } else if (
   workspace.id === "deposits" &&
   query.get("compare") === "1" &&

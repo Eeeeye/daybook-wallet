@@ -1412,6 +1412,55 @@ footer a + a {
 #activity-inspector[data-screen="pair"] {
   width: 760px;
 }
+#activity-inspector[data-screen="review"] {
+  width: 580px;
+}
+.review-list {
+  margin: 12px 0;
+  padding-left: 26px;
+}
+.review-list li {
+  padding: 10px 0 10px 5px;
+  border-bottom: 1px solid var(--line);
+}
+.review-list li::marker {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.review-list .fine,
+.review-pending p {
+  margin: 4px 0 7px;
+}
+.review-list a {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.review-verdict,
+.review-status {
+  font-weight: 620;
+  margin: 9px 0;
+  overflow-wrap: anywhere;
+}
+.review-verdict[data-state="verified"] {
+  color: var(--action);
+}
+.review-status:empty,
+.review-verdict:empty {
+  display: none;
+}
+.review-actions {
+  display: flex;
+  gap: 6px 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.review-pending {
+  margin-top: 16px;
+}
+.review-pending summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
 #inspector-title {
   overflow-wrap: anywhere;
 }

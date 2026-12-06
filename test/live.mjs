@@ -105,6 +105,29 @@ try {
   );
   console.log("PASS fresh RPC verification of both archived deposits");
   await clean.locator("#close-inspector").click();
+  await clean.goto(site.url + "?lang=en&view=deposits&review=1");
+  await inspector.getByRole("button", { name: "Run on-chain checks" }).click();
+  const downloadProof = inspector.getByRole("button", {
+    name: "Download evidence",
+  });
+  await downloadProof.waitFor({ timeout: 65000 });
+  assert.match(
+    await inspector.locator(".review-status").innerText(),
+    /2 of 2.*11\.147528 USDC/,
+  );
+  const downloaded = clean.waitForEvent("download");
+  await downloadProof.click();
+  const file = await downloaded;
+  const stream = await file.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const proof = JSON.parse(Buffer.concat(chunks));
+  assert.equal(proof.wallet, deposits.wallet);
+  assert.deepEqual(proof.checks.map((c) => c.usdc).sort(), ["0", "11.147528"]);
+  assert.ok(proof.checks.every((c) => c.receipt.endsWith(c.hash)));
+  assert.equal(proof.purposeUnconfirmed.length, 1);
+  console.log("PASS automatic period checks and downloaded mainnet evidence");
+  await clean.locator("#close-inspector").click();
   await clean.locator("#case-wallet").click();
   await completed(clean, 150000);
   await clean.locator("#history-actions").waitFor({ timeout: 150000 });

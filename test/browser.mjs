@@ -245,6 +245,31 @@ try {
       true,
     );
     await page.locator("[data-factory]").first().waitFor();
+    await page.goto(site.url + "?lang=" + lang + "&view=deposits&review=1");
+    const review = page.locator('#activity-inspector[data-screen="review"]');
+    await review.waitFor();
+    assert.equal(await review.locator(".review-list li").count(), 2);
+    assert.ok(
+      await review.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+    await page.route(
+      /^https:\/\/(ethereum-rpc\.publicnode\.com|eth\.drpc\.org)\//,
+      (route) => route.abort(),
+    );
+    await review.locator(".review-actions .action").click();
+    await review
+      .locator(".review-verdict[data-state=unavailable]")
+      .last()
+      .waitFor();
+    assert.match(
+      await review.locator(".review-status").innerText(),
+      lang === "en" ? /0 of 2/ : /有 0 项/,
+    );
+    assert.doesNotMatch(
+      await review.locator(".review-status").innerText(),
+      /11\.147528/,
+    );
+    await shot(page, "statement-review-" + width);
     await page.goto(
       site.url + "?lang=" + lang + "&agent=daybook-journal.eth&chain=11155111",
     );
