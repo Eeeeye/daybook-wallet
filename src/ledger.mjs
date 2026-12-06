@@ -163,15 +163,20 @@ export function decodeRecord(raw) {
   }
   return { moves, pools, approvals, wraps };
 }
-export function asset(raw, token) {
+export function knownAsset(chain, token) {
   if (token === "eth") return eth;
-  const net = networks[raw.chain];
+  const net = networks[chain];
   if (token === net.usdc) return { id: token, symbol: "USDC", decimals: 6 };
   if (token === net.weth) return { id: token, symbol: "WETH", decimals: 18 };
-  if (raw.chain === 1 && token === "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599")
+  if (chain === 1 && token === "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599")
     return { id: token, symbol: "WBTC", decimals: 8 };
-  if (raw.chain === 1 && token === "0xdac17f958d2ee523a2206206994597c13d831ec7")
+  if (chain === 1 && token === "0xdac17f958d2ee523a2206206994597c13d831ec7")
     return { id: token, symbol: "USDT", decimals: 6 };
+  return null;
+}
+export function asset(raw, token) {
+  const known = knownAsset(raw.chain, token);
+  if (known) return known;
   const meta = raw.tokens?.[token];
   const symbol = String(meta?.symbol || "")
     .replace(/[^\p{L}\p{N}._-]/gu, "")

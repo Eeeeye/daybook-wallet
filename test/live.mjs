@@ -81,11 +81,23 @@ try {
   console.log(
     "PASS Sepolia judge link, live journal discovery and public destination",
   );
+  await page.goto(site.url + "?lang=en&view=deposits&review=1");
+  await page.locator("#close-inspector").click();
+  await page.locator("#open-import").click();
   await page.locator('[data-mode="tx"]').click();
+  // Hold only the explorer requests. All balances, logs and traces below
+  // must come from the public Ethereum nodes in a fresh browser.
+  const explorer = "https://eth.blockscout.com/**";
+  await page.route(explorer, () => {});
   await page.locator("#lookup").fill(real.hash);
   await page.locator("#go").click();
   await completed(page);
-  assert.match(await page.locator("#receipt").innerText(), /0\.01713487 WBTC/);
+  const imported = await page.locator("#receipt").innerText();
+  assert.match(imported, /0\.25 ETH/);
+  assert.match(imported, /0\.01713487 WBTC/);
+  assert.match(imported, /0\.00930825 ETH/);
+  await page.unroute(explorer);
+  console.log("PASS manual hash from the judge entry with Blockscout stalled");
   const share = page.url();
   assert.ok(share.includes(real.hash));
   await page.locator("#chain-proof summary").click();

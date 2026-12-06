@@ -1,6 +1,6 @@
-import { getAddress, Interface } from "ethers";
+import { decodeBytes32String, getAddress, Interface } from "ethers";
 import { nextHistoryPage } from "./history.mjs";
-import { lower, networks, validHash, topic } from "./ledger.mjs";
+import { knownAsset, lower, networks, validHash, topic } from "./ledger.mjs";
 
 const addr = (v) => lower(typeof v === "string" ? v : v?.hash);
 const intString = (v) => (/^\d+$/.test(String(v)) ? String(v) : null);
@@ -120,12 +120,64 @@ async function pages(base, endpoint, signal, maxPages = 4) {
   throw Error("large");
 }
 export async function loadTransaction(chain, input, signal) {
-  const hash = String(input).trim().toLowerCase(),
-    base = networks[chain]?.api;
-  if (!validHash(hash) || !base) throw Error("hash");
+  const hash = String(input).trim().toLowerCase();
+  if (!validHash(hash) || !networks[chain]) throw Error("hash");
+  signal?.throwIfAborted();
+  const stop = new AbortController();
+  const lookup = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+  // Give the indexed receipt a head start. An error or slow response starts an
+  // independent read without discarding an explorer response still in flight.
+  let startNode;
+  const nodeReady = new Promise((resolve) => {
+    startNode = resolve;
+  });
+  const timer = setTimeout(startNode, 1600);
+  let partial;
+  async function complete(work) {
+    try {
+      const record = await work;
+      lookup.throwIfAborted();
+      if (record.nativeComplete || !record.ok) return record;
+      partial ??= record;
+      throw Error("partial");
+    } catch (error) {
+      startNode();
+      if (["inconsistent", "large"].includes(error.message)) stop.abort(error);
+      throw error;
+    }
+  }
+  try {
+    return await Promise.any([
+      complete(loadIndexedTransaction(chain, hash, lookup)),
+      complete(
+        nodeReady.then(() => {
+          lookup.throwIfAborted();
+          return loadNodeTransaction(chain, hash, lookup);
+        }),
+      ),
+    ]);
+  } catch (error) {
+    lookup.throwIfAborted();
+    if (partial) return partial;
+    if (error.errors.every((e) => e.message === "missing"))
+      throw Error("missing");
+    throw (
+      error.errors.find((e) => ["pending", "busy"].includes(e.message)) ??
+      Error("network")
+    );
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
+    startNode();
+  }
+}
+async function loadIndexedTransaction(chain, hash, signal) {
+  const base = networks[chain].api;
   const url = "/transactions/" + hash;
   const tx = await json(base + url, signal);
   if (tx.hash?.toLowerCase() !== hash) throw Error("inconsistent");
+  if (!tx.block_number || !["ok", "error"].includes(tx.status))
+    throw Error("pending");
   const [logs, firstTransferPage, traces] = await Promise.all([
     receiptLogs(chain, tx, base, url, signal),
     json(base + url + "/token-transfers", signal).catch(() => ({ items: [] })),
@@ -196,7 +248,7 @@ export function rpcLogs(receipt, tx) {
     };
   });
 }
-async function nodeRpc(node, method, params, signal) {
+async function nodeRpc(node, method, params, signal, nullable = false) {
   const limit = AbortSignal.timeout(6500);
   const res = await fetch(node, {
     method: "POST",
@@ -208,8 +260,140 @@ async function nodeRpc(node, method, params, signal) {
   });
   if (!res.ok) throw Error("network");
   const data = await res.json();
-  if (data.error || data.result == null) throw Error("network");
+  if (data.error || !("result" in data) || (data.result == null && !nullable))
+    throw Error("network");
   return data.result;
+}
+
+const quantityHex = (value) =>
+  typeof value === "string" && /^0x[0-9a-f]+$/i.test(value);
+function nodeFee(tx, receipt) {
+  const price =
+    receipt.effectiveGasPrice ??
+    (Number(tx.type ?? 0) < 2 ? tx.gasPrice : null);
+  if (!quantityHex(receipt.gasUsed) || !quantityHex(price)) return null;
+  let fee = BigInt(receipt.gasUsed) * BigInt(price);
+  if (Number(tx.type) === 3) {
+    if (!quantityHex(receipt.blobGasUsed) || !quantityHex(receipt.blobGasPrice))
+      return null;
+    fee += BigInt(receipt.blobGasUsed) * BigInt(receipt.blobGasPrice);
+  }
+  return { type: "actual", value: fee.toString() };
+}
+const tokenProfile = new Interface([
+  "function decimals() view returns (uint8)",
+  "function symbol() view returns (string)",
+]);
+async function nodeTokenRows(node, chain, tx, logs, signal) {
+  const contracts = [
+    ...new Set(
+      logs
+        .filter((l) => l.topics[0] === topic.transfer && l.topics.length === 3)
+        .map((l) => lower(l.address)),
+    ),
+  ]
+    .filter((a) => !knownAsset(chain, a))
+    .slice(0, 12);
+  return Promise.all(
+    contracts.map(async (address) => {
+      async function read(field) {
+        const call = {
+          to: address,
+          data: tokenProfile.encodeFunctionData(field),
+        };
+        const value = await nodeRpc(
+          node,
+          "eth_call",
+          [call, tx.blockNumber],
+          signal,
+        );
+        if (field === "symbol" && validHash(value))
+          return decodeBytes32String(value);
+        return String(tokenProfile.decodeFunctionResult(field, value)[0]);
+      }
+      const [decimals, symbol] = await Promise.all([
+        read("decimals").catch(() => null),
+        read("symbol").catch(() => ""),
+      ]);
+      return {
+        transaction_hash: tx.hash,
+        block_number: Number(tx.blockNumber),
+        token: { type: "ERC-20", address_hash: address, decimals, symbol },
+      };
+    }),
+  );
+}
+async function loadNodeTransaction(chain, hash, signal) {
+  const errors = [];
+  for (const node of [...networks[chain].rpc].reverse()) {
+    try {
+      const [id, tx, receipt] = await Promise.all([
+        nodeRpc(node, "eth_chainId", [], signal),
+        nodeRpc(node, "eth_getTransactionByHash", [hash], signal, true),
+        nodeRpc(node, "eth_getTransactionReceipt", [hash], signal, true),
+      ]);
+      if (Number(id) !== Number(chain)) throw Error("network");
+      if (!tx) throw Error(receipt ? "network" : "missing");
+      if (tx.hash?.toLowerCase() !== hash) throw Error("inconsistent");
+      if (tx.blockNumber == null) throw Error("pending");
+      if (!receipt || !["0x0", "0x1"].includes(receipt.status))
+        throw Error("network");
+      if (
+        !validHash(tx.blockHash) ||
+        !quantityHex(tx.blockNumber) ||
+        !quantityHex(tx.transactionIndex) ||
+        !lower(tx.from) ||
+        (tx.to !== null && !lower(tx.to)) ||
+        !quantityHex(tx.value) ||
+        lower(tx.from) !== lower(receipt.from) ||
+        lower(tx.to) !== lower(receipt.to) ||
+        tx.transactionIndex !== receipt.transactionIndex
+      )
+        throw Error("inconsistent");
+      const summary = {
+        hash,
+        block_number: Number(tx.blockNumber),
+        block_hash: tx.blockHash,
+        status: receipt.status === "0x1" ? "ok" : "error",
+        from: tx.from,
+        to: tx.to,
+        created_contract: receipt.contractAddress,
+        value: BigInt(tx.value).toString(),
+        fee: nodeFee(tx, receipt),
+        method: tx.input?.slice(0, 10),
+      };
+      const logs = rpcLogs(receipt, summary);
+      const header = await nodeRpc(
+        node,
+        "eth_getBlockByNumber",
+        [tx.blockNumber, false],
+        signal,
+      );
+      if (
+        header.hash !== tx.blockHash ||
+        header.number !== tx.blockNumber ||
+        !quantityHex(header.timestamp) ||
+        header.transactions?.[Number(tx.transactionIndex)]?.toLowerCase() !==
+          hash
+      )
+        throw Error("inconsistent");
+      summary.timestamp = new Date(
+        Number(header.timestamp) * 1000,
+      ).toISOString();
+      const [tokens, traces] = await Promise.all([
+        nodeTokenRows(node, Number(chain), tx, logs, signal),
+        summary.status === "ok" ? nodeTraces(chain, summary, signal) : [],
+      ]);
+      signal.throwIfAborted();
+      return compact(chain, summary, logs, tokens, traces);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (["inconsistent", "large"].includes(error.message)) throw error;
+      errors.push(error.message);
+    }
+  }
+  if (errors.includes("pending")) throw Error("pending");
+  throw Error(errors.every((e) => e === "missing") ? "missing" : "network");
 }
 async function receiptLogs(chain, tx, base, url, signal) {
   for (const node of networks[chain].rpc) {
@@ -444,22 +628,26 @@ async function nativeTraces(chain, tx, base, signal) {
   } catch (e) {
     if (signal?.aborted) throw e;
   }
-  // The two explorer endpoints can time out together. Try an independent node.
+  const traces = await nodeTraces(chain, tx, signal);
+  if (traces !== null) return traces;
+  return pages(
+    base,
+    "/transactions/" + hash + "/internal-transactions",
+    signal,
+  ).catch(() => null);
+}
+async function nodeTraces(chain, tx, signal) {
   for (const node of [...networks[chain].rpc].reverse()) {
     try {
       return rpcTraces(
-        await nodeRpc(node, "trace_transaction", [hash], signal),
+        await nodeRpc(node, "trace_transaction", [tx.hash], signal),
         tx,
       );
     } catch (e) {
       if (signal?.aborted) throw e;
     }
   }
-  return pages(
-    base,
-    "/transactions/" + hash + "/internal-transactions",
-    signal,
-  ).catch(() => null);
+  return null;
 }
 export async function recentHashes(chain, wallet, signal, options = {}) {
   const address = getAddress(wallet),

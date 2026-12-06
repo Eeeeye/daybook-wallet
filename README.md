@@ -56,7 +56,7 @@ The six-entry example, the two payers and their receipts are fictional. Their si
 
 Wallet import reads direct transactions, ERC-20 transfers and internal ETH transfers in batches of six distinct transactions. Load earlier activity to extend the statement or refresh to pick up new records. Each hash counts once. An unavailable index or receipt is marked for retry. Summary totals cover the loaded entries in each currency. The address view groups single-counterparty payments by their full address. Private labels, notes and recovered documents stay in this browser. A public wallet or transaction link opens from fresh browser storage with its public chain data.
 
-Public RPC and Blockscout are used for live reads. A user-initiated issuer search sends the public transaction hash to the service advertised by the payer. Some off-chain ENS resolvers require CCIP Read and may be unavailable.
+Blockscout indexes wallet activity. When a transaction lookup is slow or unavailable, Daybook can also read the hash directly from Ethereum nodes. It checks the receipt against the containing block and uses execution traces to account for internal ETH transfers. If the traces are unavailable, the journal shows the available evidence and marks incomplete activity. A user-initiated issuer search sends the public transaction hash to the service advertised by the payer. Some off-chain ENS resolvers require CCIP Read and may be unavailable.
 
 ## Run and verify
 
