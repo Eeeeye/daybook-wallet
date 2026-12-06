@@ -58,9 +58,12 @@ const watch = (
   await fs.readFile(path.join(root, "src/watch.html"), "utf8")
 ).replace("./assets/app.css", "./assets/" + cssName);
 await fs.writeFile(path.join(output, "watch.html"), watch);
+const picturePath = "./media/judge-picture.mp4";
+const pictureRevision = revision(await fs.readFile(path.join(output, picturePath)));
 const narrate = (await fs.readFile(path.join(root, "src/narrate.html"), "utf8"))
   .replace("./assets/voice.js", "./assets/" + voiceName)
-  .replace("./assets/app.css", "./assets/" + cssName);
+  .replace("./assets/app.css", "./assets/" + cssName)
+  .replaceAll(picturePath, picturePath + "?v=" + pictureRevision);
 await fs.writeFile(path.join(output, "narrate.html"), narrate);
 await fs.copyFile(
   path.join(root, "public/agent.json"),
