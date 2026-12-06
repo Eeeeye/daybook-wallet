@@ -1,0 +1,29 @@
+0:00 – 0:09
+Would you count changing dollars into euros as spending? I’m Wenye. Daybook turns wallet history into a readable statement.
+
+0:09 – 0:15
+This Ethereum wallet is down almost four hundred and eleven USDC.
+
+0:15 – 0:22
+I find Daybook through ENS on Sepolia. It checks the transaction on Ethereum mainnet.
+
+0:22 – 0:35
+The wallet got about zero point two nine wrapped ether back through Uniswap. Daybook records the network fee separately. How much USDC went toward payments? Zero.
+
+0:35 – 0:49
+The agent compares the balances before and after the block, then looks up the pool in Uniswap’s factory. The address matches the receipt. That one swap explains the whole drop.
+
+0:49 – 1:12
+On June twenty-second, two deposits hit another real wallet twenty-four seconds apart. Same amount, down to the last decimal. Look at the shortened sender addresses. They match, too. If this were your statement, would you count both?
+
+1:12 – 1:39
+Let’s open the receipts side by side. The first points to Circle’s USDC contract. The second points to a different token contract. The full sender addresses are different, too. Only one deposit added USDC. Daybook keeps the other token in its own total.
+
+1:39 – 2:04
+I’ll name the first address June payer. The label stays in my browser. Now I can ask, “How much USDC did June payer send me?” Just over eleven in this period. Here’s the receipt. Next time, all I need is the name.
+
+2:04 – 2:35
+In this example wallet, eighty USDC came in. Was it salary? Daybook leaves that question open. The transfer only tells us the money arrived. I click Find payment details. The agent verifies the payer’s signature and matches the receipt to this transfer. It was for a train ticket. Watch the totals. Reimbursements rise from one hundred forty to two hundred twenty. Work income stays the same.
+
+2:35 – 2:46
+I’ll save that first report. One swap, zero USDC in payments, and the receipt that shows why. That’s Daybook.

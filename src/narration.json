@@ -4,7 +4,7 @@
     "end": 9,
     "title": "Meet Daybook",
     "zhTitle": "认识 Daybook",
-    "en": "Hi, I’m Wenye. Daybook reads your wallet’s transaction receipts and shows what you received, spent, or swapped in one clear statement.",
+    "en": "Would you count changing dollars into euros as spending? I’m Wenye. Daybook turns wallet history into a readable statement.",
     "zh": "大家好，我是 Wenye。Daybook 是个钱包对账助手。它读链上回执，把收款、付款和换币整理成一份看得懂的账单。"
   },
   {
@@ -12,7 +12,7 @@
     "end": 15,
     "title": "Where did my USDC go?",
     "zhTitle": "我的 USDC 去了哪里",
-    "en": "This wallet is down almost four hundred and eleven USDC. Did the owner spend it?",
+    "en": "This Ethereum wallet is down almost four hundred and eleven USDC.",
     "zh": "这个真实钱包少了将近 411 USDC。这笔钱是持有人花掉的吗？"
   },
   {
@@ -20,7 +20,7 @@
     "end": 22,
     "title": "Find the reconciliation service",
     "zhTitle": "通过 ENS 找到对账服务",
-    "en": "I open the debit. Daybook follows its ENS record on Sepolia and reads the Ethereum transaction.",
+    "en": "I find Daybook through ENS on Sepolia. It checks the transaction on Ethereum mainnet.",
     "zh": "我点开这笔支出。Daybook 通过 Sepolia 上的 ENS 记录找到对账服务，读取以太坊主网交易。"
   },
   {
@@ -28,7 +28,7 @@
     "end": 35,
     "title": "What the wallet received",
     "zhTitle": "钱包换回了什么",
-    "en": "The wallet got about point two nine wrapped ether back from Uniswap. Zero USDC went to outside payments. The wallet paid its network fee separately in ether.",
+    "en": "The wallet got about zero point two nine wrapped ether back through Uniswap. Daybook records the network fee separately. How much USDC went toward payments? Zero.",
     "zh": "这个钱包通过 Uniswap 换回了大约 0.29 WETH。对外付款是零 USDC，网络费是单独用 ETH 付的。"
   },
   {
@@ -36,7 +36,7 @@
     "end": 49,
     "title": "Account for the whole difference",
     "zhTitle": "核清整笔差额",
-    "en": "Here are the balances before and after the block. Daybook checked the other transfers and matched the pool on the receipt to the one returned by Uniswap’s factory. The unexplained difference is zero.",
+    "en": "The agent compares the balances before and after the block, then looks up the pool in Uniswap’s factory. The address matches the receipt. That one swap explains the whole drop.",
     "zh": "展开核对依据，就能看区块前后的余额。Daybook 检查了同一区块的其他转账，还把回执里的交易池和 Uniswap 工厂查到的地址一一核对。未解释的差额是零。"
   },
   {
@@ -44,7 +44,7 @@
     "end": 72,
     "title": "Two deposits",
     "zhTitle": "另一份账单里的两笔来款",
-    "en": "Here’s a second wallet. Two deposits show exactly the same amount, eleven point one four seven five two eight. Even their shortened sender addresses match. They arrived twenty-four seconds apart. Looking at a wallet history, I might count both. Did I really get paid twice?",
+    "en": "On June twenty-second, two deposits hit another real wallet twenty-four seconds apart. Same amount, down to the last decimal. Look at the shortened sender addresses. They match, too. If this were your statement, would you count both?",
     "zh": "再看另一个钱包。两笔来款都显示 11.147528，连付款地址的开头和结尾都一样，两笔只隔了 24 秒。光看这份交易列表，我可能会把两笔都算进收入，这个钱包真的收了两次钱吗？"
   },
   {
@@ -52,7 +52,7 @@
     "end": 99,
     "title": "Check the receipts",
     "zhTitle": "核对两张回执",
-    "en": "Let's compare the receipts. The first transfer came from Circle's USDC contract. Twenty-four seconds later, another contract issued a different token with a similar-looking symbol. I can check both receipts against a live Ethereum node. Only the first transfer added USDC. Daybook keeps the other token in its own total.",
+    "en": "Let’s open the receipts side by side. The first points to Circle’s USDC contract. The second points to a different token contract. The full sender addresses are different, too. Only one deposit added USDC. Daybook keeps the other token in its own total.",
     "zh": "把两张回执放在一起看。第一笔来自 Circle 的 USDC 合约。24 秒后，另一个合约转来了符号看着很像的代币。点这里，两张回执都可以到以太坊节点复核。只有第一笔增加了 USDC；另一种代币单独记账。"
   },
   {
@@ -60,7 +60,7 @@
     "end": 124,
     "title": "Ask about one sender",
     "zhTitle": "查找同一个付款人",
-    "en": "I'll label the first address June payer. The label stays in my browser. Now I can ask how much USDC June payer sent me. The answer links straight to the one matching receipt. I no longer have to compare forty hexadecimal characters every time I look up this person.",
+    "en": "I’ll name the first address June payer. The label stays in my browser. Now I can ask, “How much USDC did June payer send me?” Just over eleven in this period. Here’s the receipt. Next time, all I need is the name.",
     "zh": "我给第一个地址备注为 June payer。备注只存在我的浏览器。现在我直接问，这个人给我转过多少 USDC？回答只链接到对应的那一笔。下次想找这个付款人，就不用再逐位核对地址。"
   },
   {
@@ -68,7 +68,7 @@
     "end": 155,
     "title": "Look for the purpose",
     "zhTitle": "查明款项用途",
-    "en": "An amount alone can't tell me whether I was paid for work. In this example wallet, eighty USDC arrived without a description. I ask whether it was salary. The assistant leaves the purpose open, then checks a signed payment receipt against the sender, amount and transaction. It finds a train reimbursement. Reimbursements rise from one hundred forty to two hundred twenty. Work income stays the same.",
+    "en": "In this example wallet, eighty USDC came in. Was it salary? Daybook leaves that question open. The transfer only tells us the money arrived. I click Find payment details. The agent verifies the payer’s signature and matches the receipt to this transfer. It was for a train ticket. Watch the totals. Reimbursements rise from one hundred forty to two hundred twenty. Work income stays the same.",
     "zh": "光凭金额看不出一笔钱是不是工资。这个示例钱包收到了没有说明的 80 USDC。问它是不是工资，助手先保留为待核对。找到付款方签名的收据后，它核对签名、金额和交易，认出这是火车票报销。报销从 140 增至 220，工作收入保持不变。"
   },
   {
@@ -76,7 +76,7 @@
     "end": 166,
     "title": "Keep the evidence",
     "zhTitle": "留下一份能复核的记录",
-    "en": "Back at the first wallet, I download one report with both balances, the ENS service record and the verified Uniswap pool. I can check where the money went again later.",
+    "en": "I’ll save that first report. One swap, zero USDC in payments, and the receipt that shows why. That’s Daybook.",
     "zh": "回到第一份账单，我把两个余额、ENS 服务记录和已核实的 Uniswap 交易池下载成一份凭据，以后随时可以复查这笔钱的去向。"
   }
 ]

@@ -4,7 +4,6 @@ const get = (id) => document.getElementById(id);
 const picture = get("picture");
 const startButton = get("record-voice");
 const cancelButton = get("discard-voice");
-const language = get("voice-language");
 const status = get("voice-status");
 const clock = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -34,25 +33,22 @@ function updateCue(force = false) {
   );
   if (!force && lastCue === index) return;
   lastCue = index;
-  const c = cues[index],
-    en = language.value === "en";
+  const c = cues[index];
   get("cue-time").textContent = clock(c.start) + " – " + clock(c.end);
-  get("cue-title").textContent = en ? c.title : c.zhTitle;
-  get("cue-words").lang = language.value;
-  get("cue-words").textContent = c[language.value];
+  get("cue-title").textContent = c.title;
+  get("cue-words").textContent = c.en;
   get("cue-next").textContent = cues[index + 1]
-    ? "下一段 · " + (en ? cues[index + 1].title : cues[index + 1].zhTitle)
-    : "这一段结束后，画面将自动停止。";
+    ? "Up next · " + cues[index + 1].title
+    : "The recording ends after this cue.";
 }
 function renderScript() {
   get("script-list").replaceChildren(
     ...cues.map((c) => {
       const item = document.createElement("li");
       const stamp = document.createElement("strong");
-      stamp.textContent = clock(c.start) + "　";
+      stamp.textContent = clock(c.start) + "  ";
       const words = document.createElement("span");
-      words.lang = language.value;
-      words.textContent = c[language.value];
+      words.textContent = c.en;
       item.append(stamp, words);
       return item;
     }),
@@ -90,7 +86,7 @@ function complete(session) {
   release(session);
   controls();
   if (!session.finished || !session.parts.length) {
-    status.textContent = "录制被中断。可以从头再录一次。";
+    status.textContent = "The recording was interrupted. Start a new take when you’re ready.";
     return;
   }
   const type = session.recorder.mimeType;
@@ -104,8 +100,8 @@ function complete(session) {
   get("voice-result").hidden = false;
   status.textContent =
     session.audible.size < 3
-      ? "有几段几乎没有检测到声音。请先试听，检查麦克风后可重新录制。"
-      : "画面和人声已合并。请试听开头和结尾，再下载保存。";
+      ? "Little sound was detected. Listen to your take and check your microphone."
+      : "Your take is ready. Play it back, then download the narrated video.";
 }
 async function record() {
   if (startButton.disabled || active) return;
@@ -117,7 +113,7 @@ async function record() {
   picture.playbackRate = 1;
   get("take-preview").pause();
   updateCue(true);
-  status.textContent = "请允许使用麦克风，随后会倒数三秒。";
+  status.textContent = "Allow microphone access to start the three-second countdown.";
   try {
     session.audio = new AudioContext();
     await session.audio.resume();
@@ -132,7 +128,7 @@ async function record() {
     session.microphone = mic;
     mic.getAudioTracks()[0].addEventListener("ended", () => {
       if (active === session && !session.finished)
-        cancel("麦克风已断开。重新连接后再录一次。");
+        cancel("The microphone disconnected. Reconnect it and start a new take.");
     });
     const analyser = session.audio.createAnalyser();
     session.audio.createMediaStreamSource(mic).connect(analyser);
@@ -166,28 +162,25 @@ async function record() {
     };
     session.recorder.onerror = () => {
       if (active === session)
-        cancel("浏览器录制中断。请重新录制，或下载画面后单独录音。");
+        cancel("The browser stopped recording. Try again or download the video and record separately.");
     };
     session.recorder.onstop = () => complete(session);
     for (const seconds of [3, 2, 1]) {
       if (active !== session) return;
-      status.textContent =
-        seconds +
-        " 秒后开始 · " +
-        (language.value === "en" ? cues[0].title : titles[0]);
+      status.textContent = "Starting in " + seconds + " · " + cues[0].title;
       await new Promise((r) => setTimeout(r, 1000));
     }
     if (active !== session) return;
     session.recorder.start(1000);
     await picture.play();
     if (active === session)
-      status.textContent = "正在录制 · 请保持这个页面在前台，跟随右侧提词。";
+      status.textContent = "Recording. Keep this tab open and follow the prompts.";
   } catch (error) {
     if (active === session)
       cancel(
         error.name === "NotAllowedError"
-          ? "麦克风权限尚未开启。允许此网站使用麦克风后可以重试。"
-          : "未能开始录音。请检查麦克风，或下载画面并单独提供真人音轨。",
+          ? "Allow microphone access in your browser, then try again."
+          : "Recording could not start. Check your microphone or download the video and record separately.",
       );
   }
 }
@@ -200,42 +193,41 @@ picture.addEventListener("waiting", () => {
   if (active?.recorder?.state !== "recording") return;
   const s = active;
   s.recorder.pause();
-  status.textContent = "正在缓冲，录音已暂停。";
+  status.textContent = "The video is buffering. Recording is paused.";
   s.stall = setTimeout(() => {
-    if (active === s) cancel("画面加载中断。网络恢复后可以再录。");
+    if (active === s) cancel("The video stopped loading. Try again when your connection recovers.");
   }, 30000);
 });
 picture.addEventListener("playing", () => {
   if (active?.recorder?.state !== "paused") return;
   clearTimeout(active.stall);
   active.recorder.resume();
-  status.textContent = "正在录制 · 画面已恢复。";
+  status.textContent = "The video is playing. Recording has resumed.";
 });
 picture.addEventListener("timeupdate", () => updateCue());
 picture.addEventListener("loadeddata", () => {
   controls();
   if (!active && !savedURL && mime)
     status.textContent =
-      "可以先播放画面练习，准备好再点录音。画面时长 " + clock(picture.duration) + "。";
+      "Ready to rehearse or record · " + clock(picture.duration);
 });
 picture.addEventListener("error", () => {
-  cancel("加载画面失败。请刷新后重试。");
-  status.textContent = "加载画面失败。可用下方链接下载无声画面。";
+  cancel("The video could not load.");
+  status.textContent = "The video could not load. Try refreshing or download the silent video.";
 });
 startButton.addEventListener("click", record);
 cancelButton.addEventListener("click", () =>
-  cancel("已取消本次录制。可以重新开始。"),
+  cancel("Take canceled. You can start again."),
 );
-language.addEventListener("change", renderScript);
 document.addEventListener("visibilitychange", () => {
   if (active && document.hidden)
-    cancel("切换页面时录制已停止。请保持页面在前台再录一次。");
+    cancel("Recording stopped when you left this tab. Keep it in the foreground for the next take.");
 });
 window.addEventListener("pagehide", () => cancel(""));
 renderScript();
 controls();
 if (!mime)
   status.textContent =
-    "当前浏览器无法同时录制画面和麦克风。请用桌面版 Chrome 打开，或下载画面并单独提供真人音轨。";
+    "This browser cannot record the video and microphone together. Use desktop Chrome or download the video and record separately.";
 else if (!startButton.disabled)
-  status.textContent = "可以先播放画面练习，准备好再点录音。画面时长 " + clock(picture.duration) + "。";
+  status.textContent = "Ready to rehearse or record · " + clock(picture.duration);
