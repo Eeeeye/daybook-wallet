@@ -8,7 +8,7 @@
     />
     <meta
       name="description"
-      content="Watch Daybook reconcile a wallet deposit and explain a real Uniswap transaction."
+      content="Follow a real 410.967581 USDC balance change from the wallet statement to the verified Uniswap pool."
     />
     <title>Daybook · Product walkthrough</title>
     <link rel="stylesheet" href="./assets/app-c93b2952ff04.css" />
@@ -24,11 +24,11 @@
     <main class="shell media-page">
       <div class="heading">
         <div>
-          <h1>Read a wallet statement</h1>
+          <h1>Where did my USDC go?</h1>
           <p class="muted">
-            In this 68-second product preview, follow one deposit from an
-            unexplained transfer to a verified reimbursement. This preview uses
-            a synthesized voice.
+            Follow a 410.967581 USDC swap, two lookalike deposits, and a reimbursement.
+            This 2:37 screen recording has optional English and Chinese subtitles.
+            Human narration is pending.
           </p>
         </div>
       </div>
@@ -36,28 +36,27 @@
         controls
         playsinline
         preload="metadata"
-        poster="./media/cover.jpg"
-        aria-label="Daybook walkthrough, narrated in English"
+        aria-label="Daybook screen recording with English and Chinese subtitles"
       >
-        <source src="./media/walkthrough.mp4" type="video/mp4" />
+        <source src="./media/judge-picture.mp4?v=1c9137f41ebe" type="video/mp4" />
         <track
-          kind="captions"
+          kind="subtitles"
           srclang="en"
           label="English"
-          src="./media/walkthrough.en.vtt"
+          src="./media/judge-picture.en.vtt"
         />
         <track
           kind="subtitles"
           srclang="zh"
           label="中文"
-          src="./media/walkthrough.zh.vtt"
+          src="./media/judge-picture.zh.vtt"
         />
-        <a href="./media/walkthrough.mp4">Open the recording</a>
+        <a href="./media/judge-picture.mp4?v=1c9137f41ebe">Open the recording</a>
       </video>
       <p class="media-links">
-        <a href="./?lang=en&view=example">Try the example wallet</a
-        ><a href="./?lang=en&view=real">Open the real Ethereum trade</a
-        ><a href="./?lang=zh">中文试玩</a>
+        <a href="./balance.html?lang=en&amp;example=1">Check the USDC change</a
+        ><a href="./?lang=en&amp;view=deposits&amp;compare=1">Compare the deposits</a
+        ><a href="./media/walkthrough.mp4">Earlier narrated preview (1:08)</a>
       </p>
     </main>
   </body>

@@ -1,0 +1,106 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.767
+This wallet is down about four hundred and eleven USDC.
+
+00:00:04.767 --> 00:00:06.760
+Did the owner spend it?
+
+00:00:06.760 --> 00:00:13.000
+I ask Daybook why the balance dropped and open the transaction it found.
+
+00:00:13.000 --> 00:00:19.217
+On Sepolia, the ENS name daybook-journal dot eth publishes the service for this check.
+
+00:00:19.217 --> 00:00:25.000
+Daybook follows that record and reads the wallet’s balances on Ethereum mainnet.
+
+00:00:25.000 --> 00:00:31.894
+The missing USDC went into a Uniswap pool and about point two nine wrapped ether came back.
+
+00:00:31.894 --> 00:00:35.606
+The factory confirms the pool at the trade block.
+
+00:00:35.606 --> 00:00:37.500
+External payment is zero.
+
+00:00:37.500 --> 00:00:40.000
+Gas was paid separately in ether.
+
+00:00:40.000 --> 00:00:41.974
+Here’s a second wallet.
+
+00:00:41.974 --> 00:00:49.354
+Two deposits show exactly the same amount, eleven point one four seven five two eight.
+
+00:00:49.354 --> 00:00:53.131
+Even their shortened sender addresses match.
+
+00:00:53.131 --> 00:00:56.478
+They arrived twenty-four seconds apart.
+
+00:00:56.478 --> 00:01:00.597
+Looking at a wallet history, I might count both.
+
+00:01:00.597 --> 00:01:03.000
+Did I really get paid twice?
+
+00:01:03.000 --> 00:01:05.314
+Let's compare the receipts.
+
+00:01:05.314 --> 00:01:09.771
+The first transfer came from Circle's USDC contract.
+
+00:01:09.771 --> 00:01:18.257
+Twenty-four seconds later, another contract issued a different token with a similar-looking symbol.
+
+00:01:18.257 --> 00:01:22.971
+I can check both receipts against a live Ethereum node.
+
+00:01:22.971 --> 00:01:25.971
+Only the first transfer added USDC.
+
+00:01:25.971 --> 00:01:30.000
+Daybook keeps the other token in its own total.
+
+00:01:30.000 --> 00:01:33.831
+I'll label the first address June payer.
+
+00:01:33.831 --> 00:01:36.705
+The label stays in my browser.
+
+00:01:36.705 --> 00:01:41.207
+Now I can ask how much USDC June payer sent me.
+
+00:01:41.207 --> 00:01:46.379
+The answer links straight to the one matching receipt.
+
+00:01:46.379 --> 00:01:55.000
+I no longer have to compare forty hexadecimal characters every time I look up this person.
+
+00:01:55.000 --> 00:01:59.563
+An amount alone can't tell me whether I was paid for work.
+
+00:01:59.563 --> 00:02:04.756
+In this example wallet, eighty USDC arrived without a description.
+
+00:02:04.756 --> 00:02:06.959
+I ask whether it was salary.
+
+00:02:06.959 --> 00:02:16.322
+The assistant leaves the purpose open, then checks a signed payment receipt against the sender, amount and transaction.
+
+00:02:16.322 --> 00:02:18.761
+It finds a train reimbursement.
+
+00:02:18.761 --> 00:02:23.876
+Reimbursements rise from one hundred forty to two hundred twenty.
+
+00:02:23.876 --> 00:02:26.000
+Work income stays the same.
+
+00:02:26.000 --> 00:02:35.155
+Back at the first wallet, I can download the ENS service record, both USDC balances, and the verified Uniswap pool in one report.
+
+00:02:35.155 --> 00:02:37.000
+That’s where my USDC went.

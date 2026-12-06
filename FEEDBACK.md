@@ -2,7 +2,7 @@
 
 Daybook answers a question a wallet owner sees after a swap. Some tokens left and other tokens arrived. Which part counts toward money received? In the example below the answer is zero, even though the wallet received WBTC.
 
-[Live factory check](https://eeeeye.github.io/daybook-wallet/?lang=en&view=real&proof=pool) · [Short product preview](https://eeeeye.github.io/daybook-wallet/watch.html) · [Implementation](src/ledger.mjs)
+[Live factory check](https://eeeeye.github.io/daybook-wallet/?lang=en&view=real&proof=pool) · [Product walkthrough](https://eeeeye.github.io/daybook-wallet/watch.html) · [Implementation](src/ledger.mjs)
 
 ## What helped
 
@@ -13,6 +13,8 @@ Deterministic pool addresses let a read-only client check a pool against a known
 For an independent check we queried the mainnet v3 factory’s `getPool(WBTC, WETH, 500)` at block 12,992,661. It returned the address that emitted the Swap event in the original receipt. The public demo repeats that query on demand and links the factory, pool and execution block. Requests to a node without historical state can fail even when the receipt is available. The interface distinguishes an unavailable archive from a conflicting pool result. [Uniswap v3 factory](https://etherscan.io/address/0x1f98431c8ad98523631ae4a59f267346ea31f984) · [WBTC/WETH pool](https://etherscan.io/address/0x4585fe77225b41b697c938b018e2ac67ac5a20c0) · [Execution block](https://etherscan.io/block/12992661)
 
 ## Where implementation took time
+
+In a second mainnet case we checked the USDC contract’s historical balances on either side of the trade as well as the v2 factory at execution. The balance fell by 410.967581 USDC, all of it transferred directly to the verified pair. The wallet received 0.290171900489845118 WETH. Checking other USDC transfers in that block let us reconcile the whole difference. A factory match alone could not rule out a separate payment in the same transaction. [Downloaded report](evidence/uniswap/mainnet-usdc-balance.json)
 
 The wallet supplied native ETH while the pool dealt in WETH. Following the wallet's ETH movement, the router's wrapping operation and the pool's token transfers was necessary to explain the user's outcome. Reading only the pool event gives the pool's perspective. Reading only incoming wallet transfers counts a conversion as income. The explorer and RPC provide different pieces of this evidence.
 

@@ -65,12 +65,31 @@ const balancePage = (await fs.readFile(path.join(root, "src/balance.html"), "utf
   .replace("./assets/app.css", "./assets/" + cssName);
 await fs.writeFile(path.join(output, "balance.html"), balancePage);
 await fs.writeFile(path.join(output, ".nojekyll"), "");
-const watch = (
-  await fs.readFile(path.join(root, "src/watch.html"), "utf8")
-).replace("./assets/app.css", "./assets/" + cssName);
-await fs.writeFile(path.join(output, "watch.html"), watch);
 const picturePath = "./media/judge-picture.mp4";
 const pictureRevision = revision(await fs.readFile(path.join(output, picturePath)));
+const cues = JSON.parse(await fs.readFile(path.join(root, "src/narration.json"), "utf8"));
+const stamp = seconds => new Date(Math.round(seconds * 1000)).toISOString().slice(11, 23);
+for (const lang of ["en", "zh"]) {
+  const lines = ["WEBVTT", ""];
+  const segmenter = new Intl.Segmenter(lang, { granularity: "sentence" });
+  for (const cue of cues) {
+    const sentences = [...segmenter.segment(cue[lang])].map(part => part.segment.trim()).filter(Boolean);
+    const length = sentences.reduce((sum, sentence) => sum + sentence.length, 0);
+    let offset = 0;
+    for (const sentence of sentences) {
+      const begin = cue.start + (cue.end - cue.start) * offset / length;
+      offset += sentence.length;
+      const end = cue.start + (cue.end - cue.start) * offset / length;
+      lines.push(stamp(begin) + " --> " + stamp(end), sentence, "");
+    }
+  }
+  await fs.writeFile(path.join(output, "media", "judge-picture." + lang + ".vtt"), lines.join("\n"));
+}
+const watch = (
+  await fs.readFile(path.join(root, "src/watch.html"), "utf8")
+).replace("./assets/app.css", "./assets/" + cssName)
+  .replaceAll(picturePath, picturePath + "?v=" + pictureRevision);
+await fs.writeFile(path.join(output, "watch.html"), watch);
 const narrate = (await fs.readFile(path.join(root, "src/narrate.html"), "utf8"))
   .replace("./assets/voice.js", "./assets/" + voiceName)
   .replace("./assets/app.css", "./assets/" + cssName)

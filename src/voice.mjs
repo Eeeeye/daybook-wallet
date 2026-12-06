@@ -6,14 +6,6 @@ const startButton = get("record-voice");
 const cancelButton = get("discard-voice");
 const language = get("voice-language");
 const status = get("voice-status");
-const titles = [
-  "两笔相似的来款",
-  "核对两张回执",
-  "查找同一个付款人",
-  "查明款项用途",
-  "解释一笔真实兑换",
-  "用 ENS 名称找到 Daybook",
-];
 const clock = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const supported = Boolean(
@@ -45,11 +37,11 @@ function updateCue(force = false) {
   const c = cues[index],
     en = language.value === "en";
   get("cue-time").textContent = clock(c.start) + " – " + clock(c.end);
-  get("cue-title").textContent = en ? c.title : titles[index];
+  get("cue-title").textContent = en ? c.title : c.zhTitle;
   get("cue-words").lang = language.value;
   get("cue-words").textContent = c[language.value];
   get("cue-next").textContent = cues[index + 1]
-    ? "下一段 · " + (en ? cues[index + 1].title : titles[index + 1])
+    ? "下一段 · " + (en ? cues[index + 1].title : cues[index + 1].zhTitle)
     : "这一段结束后，画面将自动停止。";
 }
 function renderScript() {
@@ -224,7 +216,7 @@ picture.addEventListener("loadeddata", () => {
   controls();
   if (!active && !savedURL && mime)
     status.textContent =
-      "可以先播放画面练习，准备好再点录音。从头开始，共 2 分 43 秒。";
+      "可以先播放画面练习，准备好再点录音。画面时长 " + clock(picture.duration) + "。";
 });
 picture.addEventListener("error", () => {
   cancel("加载画面失败。请刷新后重试。");
